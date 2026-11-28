@@ -1,11 +1,11 @@
 ﻿.compare-panel {
-  max-width: 980px;
+  max-width: 1020px;
   margin: 1.25rem auto;
   padding: 1.5rem;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  border: 1px solid #dbe4ee;
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  box-shadow: 0 10px 25px -15px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 14px 30px -18px rgba(15, 23, 42, 0.22);
 }
 
 .compare-panel .panel-header {
@@ -13,28 +13,31 @@
 }
 
 .compare-panel .eyebrow {
-  display: inline-block;
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #0f766e;
   background: #ccfbf1;
-  padding: 0.25rem 0.6rem;
+  border: 1px solid #99f6e4;
+  padding: 0.28rem 0.68rem;
   border-radius: 999px;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.55rem;
 }
 
 .compare-panel h2 {
   margin: 0 0 0.35rem;
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   line-height: 1.25;
   color: #0f172a;
 }
 
 .compare-panel .muted {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.93rem;
   line-height: 1.5;
   color: #475569;
 }
@@ -43,32 +46,34 @@
 .compare-table-wrap.card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 1.1rem;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  border-radius: 14px;
+  padding: 1.15rem;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.08);
 }
 
 .compare-controls.card {
-  margin-bottom: 1.1rem;
+  margin-bottom: 1.15rem;
 }
 
 .symptom-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.1rem;
+  padding-bottom: 0.95rem;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .symptom-pills .button {
   border-radius: 999px;
-  padding: 0.42rem 0.9rem;
+  padding: 0.42rem 0.92rem;
   font-size: 0.86rem;
   font-weight: 600;
   border: 1px solid #cbd5e1;
   background: #f8fafc;
   color: #334155;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .symptom-pills .button:hover {
@@ -77,60 +82,118 @@
   background: #f0fdfa;
 }
 
+.symptom-pills .button:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
 .symptom-pills .button.button-primary {
   background: #0f766e;
   border-color: #0f766e;
   color: #ffffff;
-  box-shadow: 0 4px 10px -4px rgba(15, 118, 110, 0.55);
+  box-shadow: 0 6px 14px -6px rgba(15, 118, 110, 0.65);
 }
 
 .compare-selectors {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.compare-selectors + .compare-selectors {
+  margin-top: 1rem;
 }
 
 .compare-selectors .field {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.compare-selectors .field span {
+.compare-selectors .field:focus-within {
+  border-style: solid;
+  border-color: #0f766e;
+  background: #ffffff;
+}
+
+.compare-selectors .field span,
+.compare-selectors label.field > span {
   font-size: 0.84rem;
   font-weight: 700;
-  color: #1e293b;
+  color: #0f172a;
+}
+
+.compare-selectors input[type="file"] {
+  font-size: 0.84rem;
+  color: #334155;
+  padding: 0.35rem;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+}
+
+.compare-selectors input[type="file"]::file-selector-button {
+  margin-right: 0.65rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid #0f766e;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.compare-selectors input[type="file"]::file-selector-button:hover {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.compare-selectors .field img {
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding: 0.35rem;
+  margin-top: 0.25rem;
 }
 
 .compare-selectors select {
   width: 100%;
-  padding: 0.6rem 0.75rem;
+  padding: 0.62rem 0.78rem;
   border-radius: 10px;
   border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  background: #ffffff;
   color: #0f172a;
   font-size: 0.92rem;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .compare-selectors select:focus {
   outline: none;
-  background: #ffffff;
   border-color: #0f766e;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
 }
 
 .alert-banner {
-  margin-top: 0.95rem;
-  padding: 0.75rem 0.95rem;
+  margin-top: 0.85rem;
+  padding: 0.8rem 1rem;
   border-radius: 10px;
-  border: 1px solid #f59e0b;
-  border-left: 4px solid #d97706;
-  background: #fffbeb;
-  color: #78350f;
-  font-size: 0.88rem;
-  line-height: 1.45;
-  font-weight: 500;
+  border: 1px solid #99f6e4;
+  border-left: 4px solid #0f766e;
+  background: #f0fdfa;
+  color: #134e4a;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .compare-table-wrap.card {
@@ -140,14 +203,14 @@
 
 .compare-table {
   width: 100%;
-  min-width: 580px;
+  min-width: 620px;
   border-collapse: collapse;
   font-size: 0.92rem;
 }
 
 .compare-table thead th {
   text-align: left;
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1rem;
   background: #f1f5f9;
   color: #0f172a;
   font-weight: 700;
@@ -155,16 +218,21 @@
 }
 
 .compare-table thead th:first-child {
-  width: 190px;
+  width: 195px;
   color: #475569;
 }
 
+.compare-table thead th:nth-child(2),
+.compare-table thead th:nth-child(3) {
+  border-left: 1px solid #e2e8f0;
+}
+
 .compare-table tbody td {
-  padding: 0.85rem 1rem;
+  padding: 0.88rem 1rem;
   border-bottom: 1px solid #e2e8f0;
   color: #1e293b;
   vertical-align: top;
-  line-height: 1.48;
+  line-height: 1.5;
 }
 
 .compare-table tbody td:first-child {
@@ -173,26 +241,81 @@
   background: #f8fafc;
 }
 
+.compare-table tbody td:nth-child(2),
+.compare-table tbody td:nth-child(3) {
+  border-left: 1px solid #f1f5f9;
+}
+
 .compare-table tbody tr:last-child td {
   border-bottom: none;
 }
 
 .compare-table tbody tr:hover td {
-  background: #f0fdfa;
+  background: #f8fafc;
 }
 
 .compare-table tbody tr:hover td:first-child {
-  background: #e6fffa;
+  background: #f1f5f9;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .compare-panel {
     margin: 0.75rem;
     padding: 1rem;
-    border-radius: 12px;
+    border-radius: 14px;
   }
 
   .compare-panel h2 {
-    font-size: 1.25rem;
+    font-size: 1.28rem;
+  }
+
+  .compare-selectors {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-table {
+    min-width: 100%;
+  }
+
+  .compare-table thead {
+    display: none;
+  }
+
+  .compare-table tbody,
+  .compare-table tbody tr,
+  .compare-table tbody td {
+    display: block;
+    width: 100%;
+    border-left: none;
+  }
+
+  .compare-table tbody tr {
+    border-bottom: 2px solid #cbd5e1;
+    padding: 0.35rem 0;
+  }
+
+  .compare-table tbody td:first-child {
+    background: #f1f5f9;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.84rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .compare-table tbody td:nth-child(2)::before {
+    content: "Medicine 1: ";
+    font-weight: 700;
+    color: #0f766e;
+  }
+
+  .compare-table tbody td:nth-child(3)::before {
+    content: "Medicine 2: ";
+    font-weight: 700;
+    color: #0f766e;
+  }
+
+  .compare-table tbody td {
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid #f1f5f9;
   }
 }
