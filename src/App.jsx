@@ -737,7 +737,7 @@ function App() {
           <button type="button" role="tab" aria-selected={activeScreen === 'reminders'} className={activeScreen === 'reminders' ? 'active' : ''} onClick={() => setActiveScreen('reminders')}><span aria-hidden="true">?</span><span>Reminders</span></button>
         <button type="button" role="tab" aria-selected={activeScreen === 'emergency'} className={activeScreen === 'emergency' ? 'active' : ''} onClick={() => setActiveScreen('emergency')}><span aria-hidden="true">+</span><span>{t('Emergency ID')}</span></button>
         <button type="button" role="tab" aria-selected={activeScreen === 'cabinet'} className={activeScreen === 'cabinet' ? 'active' : ''} onClick={() => setActiveScreen('cabinet')}><span aria-hidden="true">💊</span><span>{t('Med Cabinet')}</span></button>
-        <button type="button" role="tab" aria-selected={activeScreen === 'compare'} className={activeScreen === 'compare' ? 'active' : ''} onClick={() => setActiveScreen('compare')}><span>Compare</span></button>
+        <button type="button" role="tab" aria-selected={activeScreen === 'compare'} className={activeScreen === 'compare' ? 'active' : ''} onClick={() => setActiveScreen('compare')}><span>{t('Compare')}</span></button>
         </nav>
 
       <main hidden={activeScreen !== 'prescription'}>
@@ -1054,7 +1054,7 @@ function App() {
       </div>
 
       <div className="cabinet-screen-wrap" hidden={activeScreen !== 'cabinet'}>
-        <MedCabinet medicines={medicines} />
+        <MedCabinet medicines={medicines} t={t} />
       </div>
 
       <div className="compare-screen-wrap" hidden={activeScreen !== 'compare'}>
@@ -1071,5 +1071,7 @@ function App() {
 }
 
 export default App
+
+
 
 

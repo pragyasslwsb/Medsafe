@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState } from 'react'
+import { useLanguage } from '../i18n.js'
 import './EmergencyCard.css'
 
+import { useLanguage } from '../i18n.js'
 const STORAGE_KEY = 'medsafe_emergency_card_v1'
 
 const PROFILE_LABELS = [
@@ -73,7 +75,7 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
     const lines = [
       '==============================',
       'MEDSAFE - EMERGENCY & DOCTOR SUMMARY',
-      `Profile Tag: ${card.profileLabel || 'Self'}`,
+      `Profile Tag: ${t(card.profileLabel || 'Self')}`,
       `Generated: ${new Date().toLocaleString()}`,
       '==============================',
       `Patient Name: ${card.fullName || 'Not specified'}`,
@@ -115,7 +117,7 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
           <div>
             <div className="emergency-badges-row">
               <span className="emergency-badge">{t('Emergency Medical ID')}</span>
-              <span className="emergency-profile-label">{card.profileLabel || 'Self'}</span>
+              <span className="emergency-profile-label">{t(card.profileLabel || 'Self')}</span>
             </div>
             <h2 className="emergency-patient-name">
               {card.fullName || t('Your Emergency Health Card')}
@@ -164,21 +166,21 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
         <div className="emergency-form-grid">
           <label className="emergency-field">
             {t('Card Label / Profile Tag')}
-            <select className="emergency-input" value={card.profileLabel || 'Self'} onChange={(e) => updateField('profileLabel', e.target.value)}>
+            <select className="emergency-input" value={t(card.profileLabel || 'Self')} onChange={(e) => updateField('profileLabel', e.target.value)}>
               {PROFILE_LABELS.map((lbl) => (
-                <option key={lbl} value={lbl}>{lbl}</option>
+                <option key={lbl} value={lbl}>{t(lbl)}</option>
               ))}
             </select>
           </label>
 
           <label className="emergency-field">
             {t('Full Name')}
-            <input className="emergency-input" value={card.fullName} onChange={(e) => updateField('fullName', e.target.value)} placeholder="e.g. Rajesh Sharma" />
+            <input className="emergency-input" value={card.fullName} onChange={(e) => updateField('fullName', e.target.value)} placeholder={t('e.g. Rajesh Sharma')} />
           </label>
 
           <label className="emergency-field">
             {t('Age')}
-            <input className="emergency-input" value={card.age} onChange={(e) => updateField('age', e.target.value)} placeholder="e.g. 54" />
+            <input className="emergency-input" value={card.age} onChange={(e) => updateField('age', e.target.value)} placeholder={t('e.g. 54')} />
           </label>
 
           <label className="emergency-field">
@@ -192,33 +194,33 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
 
           <label className="emergency-field">
             {t('Drug / Food Allergies')}
-            <input className="emergency-input" value={card.allergies} onChange={(e) => updateField('allergies', e.target.value)} placeholder="e.g. Penicillin, Sulfa, Peanuts" />
+            <input className="emergency-input" value={card.allergies} onChange={(e) => updateField('allergies', e.target.value)} placeholder={t('e.g. Penicillin, Sulfa, Peanuts')} />
           </label>
 
           <label className="emergency-field">
             {t('Chronic Conditions')}
-            <input className="emergency-input" value={card.conditions} onChange={(e) => updateField('conditions', e.target.value)} placeholder="e.g. Type 2 Diabetes, Hypertension" />
+            <input className="emergency-input" value={card.conditions} onChange={(e) => updateField('conditions', e.target.value)} placeholder={t('e.g. Type 2 Diabetes, Hypertension')} />
           </label>
 
           <label className="emergency-field">
             {t('Emergency Contact Name')}
-            <input className="emergency-input" value={card.emergencyName} onChange={(e) => updateField('emergencyName', e.target.value)} placeholder="e.g. Priya Sharma (Spouse)" />
+            <input className="emergency-input" value={card.emergencyName} onChange={(e) => updateField('emergencyName', e.target.value)} placeholder={t('e.g. Priya Sharma (Spouse)')} />
           </label>
 
           <label className="emergency-field">
             {t('Emergency Contact Phone')}
-            <input className="emergency-input" value={card.emergencyPhone} onChange={(e) => updateField('emergencyPhone', e.target.value)} placeholder="e.g. +91 98765 43210" />
+            <input className="emergency-input" value={card.emergencyPhone} onChange={(e) => updateField('emergencyPhone', e.target.value)} placeholder={t('e.g. +91 98765 43210')} />
           </label>
 
           <label className="emergency-field">
             {t('Doctor Name & Phone')}
-            <input className="emergency-input" value={card.doctorName} onChange={(e) => updateField('doctorName', e.target.value)} placeholder="e.g. Dr. Mehta - 9811122233" />
+            <input className="emergency-input" value={card.doctorName} onChange={(e) => updateField('doctorName', e.target.value)} placeholder={t('e.g. Dr. Mehta - 9811122233')} />
           </label>
         </div>
 
         <label className="emergency-field emergency-notes-wrap">
           {t('Important Notes for Paramedics / Doctor')}
-          <textarea rows={2} className="emergency-input" value={card.notes} onChange={(e) => updateField('notes', e.target.value)} placeholder="e.g. Wears pacemaker, prefers morning doses..." />
+          <textarea rows={2} className="emergency-input" value={card.notes} onChange={(e) => updateField('notes', e.target.value)} placeholder={t('e.g. Wears pacemaker, prefers morning doses...')} />
         </label>
       </div>
 
@@ -257,3 +259,4 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
     </section>
   )
 }
+

@@ -3,178 +3,121 @@ import { useLanguage } from "../i18n.js";
 import "./MedicineCompare.css";
 
 const SYMPTOMS = [
-  { id: "All", en: "All", hi: "सभी" },
-  { id: "Fever", en: "Fever", hi: "बुखार" },
-  { id: "Body Ache & Pain", en: "Body Ache & Pain", hi: "शरीर दर्द और पीड़ा" },
-  { id: "Cold & Allergy", en: "Cold & Allergy", hi: "सर्दी और एलर्जी" },
-  { id: "Acidity & Gas", en: "Acidity & Gas", hi: "एसिडिटी और गैस" }
+  { id: "All", en: "All", hi: "\u0938\u092D\u0940" },
+  { id: "Fever", en: "Fever", hi: "\u092C\u0941\u0916\u093E\u0930" },
+  { id: "Body Ache & Pain", en: "Body Ache & Pain", hi: "\u0936\u0930\u0940\u0930 \u0926\u0930\u094D\u0926 \u0914\u0930 \u092A\u0940\u0921\u093C\u093E" },
+  { id: "Cold & Allergy", en: "Cold & Allergy", hi: "\u0938\u0930\u094D\u0926\u0940 \u0914\u0930 \u090F\u0932\u0930\u094D\u091C\u0940" },
+  { id: "Acidity & Gas", en: "Acidity & Gas", hi: "\u090F\u0938\u093F\u0921\u093F\u091F\u0940 \u0914\u0930 \u0917\u0948\u0938" }
 ];
 
 const MEDICINE_OPTIONS = [
   {
     id: "crocin-500",
-    name: { en: "Crocin Advance (500 mg)", hi: "क्रोसिन एडवांस (500 mg)" },
+    name: { en: "Crocin Advance (500 mg)", hi: "\u0915\u094D\u0930\u094B\u0938\u093F\u0928 \u090F\u0921\u0935\u093E\u0902\u0938 (500 mg)" },
     keywords: ["crocin", "paracetamol", "acetaminophen", "500"],
-    symptom: { en: "Fever", hi: "बुखार" },
+    symptom: { en: "Fever", hi: "\u092C\u0941\u0916\u093E\u0930" },
     symptomKey: "Fever",
-    salt: { en: "Paracetamol (500 mg)", hi: "पैरासिटामोल (500 mg)" },
+    salt: { en: "Paracetamol (500 mg)", hi: "\u092A\u0948\u0930\u093E\u0938\u093F\u091F\u093E\u092E\u094B\u0932 (500 mg)" },
     bestFor: {
       en: "Mild to moderate fever and simple headache.",
-      hi: "हल्के से मध्यम बुखार और सामान्य सिरदर्द में उपयोगी।"
+      hi: "\u0939\u0932\u094D\u0915\u0947 \u0938\u0947 \u092E\u0927\u094D\u092F\u092E \u092C\u0941\u0916\u093E\u0930 \u0914\u0930 \u0938\u093E\u092E\u093E\u0928\u094D\u092F \u0938\u093F\u0930\u0926\u0930\u094D\u0926 \u092E\u0947\u0902 \u0909\u092A\u092F\u094B\u0917\u0940\u0964"
     },
     whenToChoose: {
       en: "Often considered first for routine fever when stomach is sensitive.",
-      hi: "सामान्य बुखार में अक्सर पहले विकल्प के रूप में देखी जाती है, खासकर जब पेट संवेदनशील हो।"
+      hi: "\u0938\u093E\u092E\u093E\u0928\u094D\u092F \u092C\u0941\u0916\u093E\u0930 \u092E\u0947\u0902 \u0905\u0915\u094D\u0938\u0930 \u092A\u0939\u0932\u0947 \u0935\u093F\u0915\u0932\u094D\u092A \u0915\u0947 \u0930\u0942\u092A \u092E\u0947\u0902 \u0926\u0947\u0916\u0940 \u091C\u093E\u0924\u0940 \u0939\u0948\u0964"
     },
     caution: {
       en: "Avoid combining multiple paracetamol products; check daily dose limit.",
-      hi: "पैरासिटामोल वाली एक से अधिक दवाएं साथ न लें; दैनिक खुराक की सीमा जांचें।"
+      hi: "\u092A\u0948\u0930\u093E\u0938\u093F\u091F\u093E\u092E\u094B\u0932 \u0935\u093E\u0932\u0940 \u090F\u0915 \u0938\u0947 \u0905\u0927\u093F\u0915 \u0926\u0935\u093E\u090F\u0902 \u0938\u093E\u0925 \u0928 \u0932\u0947\u0902; \u0926\u0948\u0928\u093F\u0915 \u0916\u0941\u0930\u093E\u0915 \u0915\u0940 \u0938\u0940\u092E\u093E \u091C\u093E\u0902\u091A\u0947\u0902\u0964"
     }
   },
   {
     id: "dolo-650",
-    name: { en: "Dolo 650 (650 mg)", hi: "डोलो 650 (650 mg)" },
+    name: { en: "Dolo 650 (650 mg)", hi: "\u0921\u094B\u0932\u094B 650 (650 mg)" },
     keywords: ["dolo", "650", "paracetamol", "acetaminophen"],
-    symptom: { en: "Fever", hi: "बुखार" },
+    symptom: { en: "Fever", hi: "\u092C\u0941\u0916\u093E\u0930" },
     symptomKey: "Fever",
-    salt: { en: "Paracetamol (650 mg)", hi: "पैरासिटामोल (650 mg)" },
+    salt: { en: "Paracetamol (650 mg)", hi: "\u092A\u0948\u0930\u093E\u0938\u093F\u091F\u093E\u092E\u094B\u0932 (650 mg)" },
     bestFor: {
       en: "Fever and body ache where 650 mg strength is advised.",
-      hi: "बुखार और शरीर दर्द में, जहाँ 650 mg क्षमता की सलाह दी गई हो।"
+      hi: "\u092C\u0941\u0916\u093E\u0930 \u0914\u0930 \u0936\u0930\u0940\u0930 \u0926\u0930\u094D\u0926 \u092E\u0947\u0902, \u091C\u0939\u093E\u0901 650 mg \u0915\u094D\u0937\u092E\u0924\u093E \u0915\u0940 \u0938\u0932\u093E\u0939 \u0926\u0940 \u0917\u0908 \u0939\u094B\u0964"
     },
     whenToChoose: {
       en: "Higher strength per tablet than 500 mg; follow doctor guidance.",
-      hi: "500 mg की तुलना में प्रति गोली अधिक क्षमता; डॉक्टर की सलाह अनुसार लें।"
+      hi: "500 mg \u0915\u0940 \u0924\u0941\u0932\u0928\u093E \u092E\u0947\u0902 \u092A\u094D\u0930\u0924\u093F \u0917\u094B\u0932\u0940 \u0905\u0927\u093F\u0915 \u0915\u094D\u0937\u092E\u0924\u093E; \u0921\u0949\u0915\u094D\u091F\u0930 \u0915\u0940 \u0938\u0932\u093E\u0939 \u0905\u0928\u0941\u0938\u093E\u0930 \u0932\u0947\u0902\u0964"
     },
     caution: {
       en: "Same active salt as Crocin—do not take both together without advice.",
-      hi: "क्रोसिन जैसा ही मुख्य साल्ट है—बिना सलाह दोनों को एक साथ न लें।"
+      hi: "\u0915\u094D\u0930\u094B\u0938\u093F\u0928 \u091C\u0948\u0938\u093E \u0939\u0940 \u092E\u0941\u0916\u094D\u092F \u0938\u093E\u0932\u094D\u091F \u0939\u0948\u2014\u092C\u093F\u0928\u093E \u0938\u0932\u093E\u0939 \u0926\u094B\u0928\u094B\u0902 \u0915\u094B \u090F\u0915 \u0938\u093E\u0925 \u0928 \u0932\u0947\u0902\u0964"
     }
   },
   {
     id: "combiflam",
-    name: { en: "Combiflam", hi: "कॉम्बिफ्लेम" },
+    name: { en: "Combiflam", hi: "\u0915\u0949\u092E\u094D\u092C\u093F\u092B\u094D\u0932\u0947\u092E" },
     keywords: ["combiflam", "ibuprofen", "paracetamol", "400", "325"],
-    symptom: { en: "Body Ache & Pain", hi: "शरीर दर्द और पीड़ा" },
+    symptom: { en: "Body Ache & Pain", hi: "\u0936\u0930\u0940\u0930 \u0926\u0930\u094D\u0926 \u0914\u0930 \u092A\u0940\u0921\u093C\u093E" },
     symptomKey: "Body Ache & Pain",
     salt: {
       en: "Ibuprofen (400 mg) + Paracetamol (325 mg)",
-      hi: "आइबुप्रोफेन (400 mg) + पैरासिटामोल (325 mg)"
+      hi: "\u0906\u0907\u092C\u0941\u092A\u094D\u0930\u094B\u092B\u0947\u0928 (400 mg) + \u092A\u0948\u0930\u093E\u0938\u093F\u091F\u093E\u092E\u094B\u0932 (325 mg)"
     },
     bestFor: {
       en: "Pain with inflammation, muscle or joint ache, or fever.",
-      hi: "सूजन के साथ दर्द, मांसपेशियों या जोड़ों के दर्द या बुखार में।"
+      hi: "\u0938\u0942\u091C\u0928 \u0915\u0947 \u0938\u093E\u0925 \u0926\u0930\u094D\u0926, \u092E\u093E\u0902\u0938\u092A\u0947\u0936\u093F\u092F\u094B\u0902 \u092F\u093E \u091C\u094B\u0921\u093C\u094B\u0902 \u0915\u0947 \u0926\u0930\u094D\u0926 \u092F\u093E \u092C\u0941\u0916\u093E\u0930 \u092E\u0947\u0902\u0964"
     },
     whenToChoose: {
       en: "Useful when inflammation or pain is prominent and NSAID is suitable.",
-      hi: "तब उपयोगी जब सूजन या दर्द अधिक हो और यह संयोजन उपयुक्त हो।"
+      hi: "\u0924\u092C \u0909\u092A\u092F\u094B\u0917\u0940 \u091C\u092C \u0938\u0942\u091C\u0928 \u092F\u093E \u0926\u0930\u094D\u0926 \u0905\u0927\u093F\u0915 \u0939\u094B \u0914\u0930 \u092F\u0939 \u0938\u0902\u092F\u094B\u091C\u0928 \u0909\u092A\u092F\u0941\u0915\u094D\u0924 \u0939\u094B\u0964"
     },
     caution: {
       en: "Take after food; avoid if acidity, ulcer, kidney, or asthma issues exist.",
-      hi: "खाने के बाद लें; एसिडिटी, अल्सर, किडनी या अस्थमा की समस्या हो तो सावधानी रखें।"
+      hi: "\u0916\u093E\u0928\u0947 \u0915\u0947 \u092C\u093E\u0926 \u0932\u0947\u0902; \u090F\u0938\u093F\u0921\u093F\u091F\u0940, \u0905\u0932\u094D\u0938\u0930, \u0915\u093F\u0921\u0928\u0940 \u092F\u093E \u0905\u0938\u094D\u0925\u092E\u093E \u0915\u0940 \u0938\u092E\u0938\u094D\u092F\u093E \u0939\u094B \u0924\u094B \u0938\u093E\u0935\u0927\u093E\u0928\u0940 \u0930\u0916\u0947\u0902\u0964"
     }
   },
   {
     id: "cetirizine-10",
-    name: { en: "Cetirizine 10 mg", hi: "सिटिरिज़िन 10 mg" },
+    name: { en: "Cetirizine 10 mg", hi: "\u0938\u093F\u091F\u093F\u0930\u093F\u091C\u093F\u0928 10 mg" },
     keywords: ["cetirizine", "allergy", "cold", "10"],
-    symptom: { en: "Cold & Allergy", hi: "सर्दी और एलर्जी" },
+    symptom: { en: "Cold & Allergy", hi: "\u0938\u0930\u094D\u0926\u0940 \u0914\u0930 \u090F\u0932\u0930\u094D\u091C\u0940" },
     symptomKey: "Cold & Allergy",
     salt: {
       en: "Cetirizine Hydrochloride (10 mg)",
-      hi: "सिटिरिज़िन हाइड्रोक्लोराइड (10 mg)"
+      hi: "\u0938\u093F\u091F\u093F\u0930\u093F\u091C\u093F\u0928 \u0939\u093E\u0907\u0921\u094D\u0930\u094B\u0915\u094D\u0932\u094B\u0930\u093E\u0907\u0921 (10 mg)"
     },
     bestFor: {
       en: "Sneezing, runny nose, itching, and allergic cold symptoms.",
-      hi: "छींक, बहती नाक, खुजली और एलर्जी से जुड़े जुकाम के लक्षणों में।"
+      hi: "\u091B\u0940\u0902\u0915, \u092C\u0939\u0924\u0940 \u0928\u093E\u0915, \u0916\u0941\u091C\u0932\u0940 \u0914\u0930 \u090F\u0932\u0930\u094D\u091C\u0940 \u0938\u0947 \u091C\u0941\u0921\u093C\u0947 \u091C\u0941\u0915\u093E\u092E \u0915\u0947 \u0932\u0915\u094D\u0937\u0923\u094B\u0902 \u092E\u0947\u0902\u0964"
     },
     whenToChoose: {
       en: "Targets allergy or cold symptoms—not meant for fever or body pain.",
-      hi: "एलर्जी या जुकाम के लक्षणों के लिए; बुखार या शरीर दर्द के लिए नहीं।"
+      hi: "\u090F\u0932\u0930\u094D\u091C\u0940 \u092F\u093E \u091C\u0941\u0915\u093E\u092E \u0915\u0947 \u0932\u0915\u094D\u0937\u0923\u094B\u0902 \u0915\u0947 \u0932\u093F\u090F; \u092C\u0941\u0916\u093E\u0930 \u092F\u093E \u0936\u0930\u0940\u0930 \u0926\u0930\u094D\u0926 \u0915\u0947 \u0932\u093F\u090F \u0928\u0939\u0940\u0902\u0964"
     },
     caution: {
       en: "May cause mild drowsiness in some people; be careful while driving.",
-      hi: "कुछ लोगों में हल्की नींद या सुस्ती आ सकती है; वाहन चलाते समय ध्यान रखें।"
+      hi: "\u0915\u0941\u091B \u0932\u094B\u0917\u094B\u0902 \u092E\u0947\u0902 \u0939\u0932\u094D\u0915\u0940 \u0928\u0940\u0902\u0926 \u092F\u093E \u0938\u0941\u0938\u094D\u0924\u0940 \u0906 \u0938\u0915\u0924\u0940 \u0939\u0948; \u0935\u093E\u0939\u0928 \u091A\u0932\u093E\u0924\u0947 \u0938\u092E\u092F \u0927\u094D\u092F\u093E\u0928 \u0930\u0916\u0947\u0902\u0964"
     }
   },
   {
     id: "pan-40",
-    name: { en: "Pan 40 (Pantoprazole 40 mg)", hi: "पैन 40 (पैंटोप्राज़ोल 40 mg)" },
+    name: { en: "Pan 40 (Pantoprazole 40 mg)", hi: "\u092A\u0948\u0928 40 (\u092A\u0948\u0902\u091F\u094B\u092A\u094D\u0930\u093E\u091C\u094B\u0932 40 mg)" },
     keywords: ["pan 40", "pan-40", "pan40", "pantoprazole", "acidity", "gas", "40"],
-    symptom: { en: "Acidity & Gas", hi: "एसिडिटी और गैस" },
+    symptom: { en: "Acidity & Gas", hi: "\u090F\u0938\u093F\u0921\u093F\u091F\u0940 \u0914\u0930 \u0917\u0948\u0938" },
     symptomKey: "Acidity & Gas",
-    salt: { en: "Pantoprazole (40 mg)", hi: "पैंटोप्राज़ोल (40 mg)" },
+    salt: { en: "Pantoprazole (40 mg)", hi: "\u092A\u0948\u0902\u091F\u094B\u092A\u094D\u0930\u093E\u091C\u094B\u0932 (40 mg)" },
     bestFor: {
       en: "Acid reflux, heartburn, and stomach acid irritation.",
-      hi: "एसिड रिफ्लक्स, सीने में जलन और पेट में एसिड की जलन में।"
+      hi: "\u090F\u0938\u093F\u0921 \u0930\u093F\u092B\u094D\u0932\u0915\u094D\u0938, \u0938\u0940\u0928\u0947 \u092E\u0947\u0902 \u091C\u0932\u0928 \u0914\u0930 \u092A\u0947\u091F \u092E\u0947\u0902 \u090F\u0938\u093F\u0921 \u0915\u0940 \u091C\u0932\u0928 \u092E\u0947\u0902\u0964"
     },
     whenToChoose: {
       en: "Reduces stomach acid as advised by a doctor or pharmacist.",
-      hi: "डॉक्टर या फार्मासिस्ट की सलाह के अनुसार पेट का एसिड कम करने में।"
+      hi: "\u0921\u0949\u0915\u094D\u091F\u0930 \u092F\u093E \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F \u0915\u0940 \u0938\u0932\u093E\u0939 \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930 \u092A\u0947\u091F \u0915\u093E \u090F\u0938\u093F\u0921 \u0915\u092E \u0915\u0930\u0928\u0947 \u092E\u0947\u0902\u0964"
     },
     caution: {
       en: "Does not treat fever or allergy; consult doctor for ongoing symptoms.",
-      hi: "बुखार या एलर्जी का इलाज नहीं है; लगातार लक्षण रहने पर डॉक्टर से दिखाएं।"
+      hi: "\u092C\u0941\u0916\u093E\u0930 \u092F\u093E \u090F\u0932\u0930\u094D\u091C\u0940 \u0915\u093E \u0907\u0932\u093E\u091C \u0928\u0939\u0940\u0902 \u0939\u0948; \u0932\u0917\u093E\u0924\u093E\u0930 \u0932\u0915\u094D\u0937\u0923 \u0930\u0939\u0928\u0947 \u092A\u0930 \u0921\u0949\u0915\u094D\u091F\u0930 \u0938\u0947 \u0926\u093F\u0916\u093E\u090F\u0902\u0964"
     }
   }
 ];
-
-const UI_TEXT = {
-  en: {
-    eyebrow: "TWO-IMAGE MEDICINE COMPARE",
-    heading: "Compare Two Medicine Photos",
-    subtitle:
-      "Upload two medicine photos, select a symptom, and compare details side by side. Decision-support only—confirm with a doctor or pharmacist before taking any medicine.",
-    symptomGroupLabel: "Filter by symptom",
-    photo1: "Photo 1 (Medicine A)",
-    photo2: "Photo 2 (Medicine B)",
-    select1: "Selected Medicine 1",
-    select2: "Selected Medicine 2",
-    fileLabel: "Uploaded file",
-    unmatchedNotice:
-      "Photo uploaded, but no known medicine matched the filename. Please choose the exact medicines from the dropdowns below.",
-    guidancePrefix: "Guidance:",
-    colPoint: "Comparison Point",
-    rowSymptom: "Symptom / Condition",
-    rowSalt: "Active Salt",
-    rowBestFor: "Best For",
-    rowWhenToChoose: "When It Fits",
-    rowCaution: "Safety Caution",
-    sameSaltGuidance: (salt) =>
-      `Both medicines share the same active salt (${salt}). Do not combine them without asking a doctor or pharmacist which strength suits you.`,
-    symptomFitGuidance: (symptom, betterName, otherName) =>
-      `For "${symptom}", ${betterName} aligns more closely with this symptom than ${otherName}. Confirm with a doctor or pharmacist before taking.`,
-    generalGuidance: (aName, aSym, bName, bSym) =>
-      `Compare ${aName} (${aSym}) and ${bName} (${bSym}) below, and confirm with a doctor or pharmacist which medicine to take.`
-  },
-  hi: {
-    eyebrow: "दो दवाइयों की तुलना",
-    heading: "दो दवाई फ़ोटो की तुलना करें",
-    subtitle:
-      "दो दवाइयों की फ़ोटो अपलोड करें, लक्षण चुनें और विवरण साथ-साथ देखें। यह केवल जानकारी के लिए है—दवाई लेने से पहले डॉक्टर या फार्मासिस्ट से पुष्टि अवश्य करें।",
-    symptomGroupLabel: "लक्षण के अनुसार चुनें",
-    photo1: "फ़ोटो 1 (दवाई A)",
-    photo2: "फ़ोटो 2 (दवाई B)",
-    select1: "चुनी गई दवाई 1",
-    select2: "चुनी गई दवाई 2",
-    fileLabel: "अपलोड की गई फ़ाइल",
-    unmatchedNotice:
-      "फ़ोटो अपलोड हो गई है, लेकिन फ़ाइल नाम से दवाई का स्वतः मिलान नहीं हो सका। कृपया नीचे ड्रॉपडाउन से सही दवाई चुनें।",
-    guidancePrefix: "मार्गदर्शन:",
-    colPoint: "तुलना बिंदु",
-    rowSymptom: "लक्षण / स्थिति",
-    rowSalt: "मुख्य साल्ट (Active Salt)",
-    rowBestFor: "किस काम आती है",
-    rowWhenToChoose: "कब उपयुक्त है",
-    rowCaution: "सावधानी",
-    sameSaltGuidance: (salt) =>
-      `दोनों दवाइयों में एक ही मुख्य साल्ट (${salt}) है। डॉक्टर या फार्मासिस्ट से पूछे बिना दोनों को साथ न लें।`,
-    symptomFitGuidance: (symptom, betterName, otherName) =>
-      `"${symptom}" के लिए ${betterName}, ${otherName} की तुलना में अधिक उपयुक्त है। लेने से पहले डॉक्टर या फार्मासिस्ट से पुष्टि करें।`,
-    generalGuidance: (aName, aSym, bName, bSym) =>
-      `नीचे ${aName} (${aSym}) और ${bName} (${bSym}) की तुलना देखें, और कौन-सी दवाई लेनी है इसकी पुष्टि डॉक्टर या फार्मासिस्ट से करें।`
-  }
-};
 
 function matchMedicineFromName(fileName) {
   const normalized = (fileName || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
@@ -199,10 +142,9 @@ function matchMedicineFromName(fileName) {
 }
 
 export default function MedicineCompare() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const isHindi = String(language || "").toLowerCase().startsWith("hi");
   const lang = isHindi ? "hi" : "en";
-  const copy = UI_TEXT[lang];
 
   const [selectedSymptom, setSelectedSymptom] = useState("All");
   const [medAId, setMedAId] = useState("crocin-500");
@@ -258,43 +200,54 @@ export default function MedicineCompare() {
     }
 
     if (!matched) {
-      setScanNotice(copy.unmatchedNotice);
+      setScanNotice(
+        t("Photo uploaded, but no known medicine matched the filename. Please choose the exact medicines from the dropdowns below.")
+      );
     }
   };
 
   const medA = MEDICINE_OPTIONS.find((m) => m.id === medAId) || MEDICINE_OPTIONS[0];
   const medB = MEDICINE_OPTIONS.find((m) => m.id === medBId) || MEDICINE_OPTIONS[1];
   const sameSalt = medA.salt.en.toLowerCase() === medB.salt.en.toLowerCase();
-
   const activeSymptomObj = SYMPTOMS.find((s) => s.id === selectedSymptom);
 
   const suggestionText = useMemo(() => {
     if (sameSalt && medA.id !== medB.id) {
-      return copy.sameSaltGuidance(medA.salt[lang]);
+      return isHindi
+        ? `\u0926\u094B\u0928\u094B\u0902 \u0926\u0935\u093E\u0907\u092F\u094B\u0902 \u092E\u0947\u0902 \u090F\u0915 \u0939\u0940 \u092E\u0941\u0916\u094D\u092F \u0938\u093E\u0932\u094D\u091F (${medA.salt.hi}) \u0939\u0948\u0964 \u0921\u0949\u0915\u094D\u091F\u0930 \u092F\u093E \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F \u0938\u0947 \u092A\u0942\u091B\u0947 \u092C\u093F\u0928\u093E \u0926\u094B\u0928\u094B\u0902 \u0915\u094B \u0938\u093E\u0925 \u0928 \u0932\u0947\u0902\u0964`
+        : `Both medicines share the same active salt (${medA.salt.en}). Do not combine them without asking a doctor or pharmacist which strength suits you.`;
     }
     if (selectedSymptom !== "All" && activeSymptomObj) {
       const aFits = medA.symptomKey === selectedSymptom;
       const bFits = medB.symptomKey === selectedSymptom;
       if (aFits && !bFits) {
-        return copy.symptomFitGuidance(activeSymptomObj[lang], medA.name[lang], medB.name[lang]);
+        return isHindi
+          ? `"${activeSymptomObj.hi}" \u0915\u0947 \u0932\u093F\u090F ${medA.name.hi}, ${medB.name.hi} \u0915\u0940 \u0924\u0941\u0932\u0928\u093E \u092E\u0947\u0902 \u0905\u0927\u093F\u0915 \u0909\u092A\u092F\u0941\u0915\u094D\u0924 \u0939\u0948\u0964 \u0932\u0947\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947 \u0921\u0949\u0915\u094D\u091F\u0930 \u092F\u093E \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F \u0938\u0947 \u092A\u0941\u0937\u094D\u091F\u093F \u0915\u0930\u0947\u0902\u0964`
+          : `For "${activeSymptomObj.en}", ${medA.name.en} aligns more closely with this symptom than ${medB.name.en}. Confirm with a doctor or pharmacist before taking.`;
       }
       if (bFits && !aFits) {
-        return copy.symptomFitGuidance(activeSymptomObj[lang], medB.name[lang], medA.name[lang]);
+        return isHindi
+          ? `"${activeSymptomObj.hi}" \u0915\u0947 \u0932\u093F\u090F ${medB.name.hi}, ${medA.name.hi} \u0915\u0940 \u0924\u0941\u0932\u0928\u093E \u092E\u0947\u0902 \u0905\u0927\u093F\u0915 \u0909\u092A\u092F\u0941\u0915\u094D\u0924 \u0939\u0948\u0964 \u0932\u0947\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947 \u0921\u0949\u0915\u094D\u091F\u0930 \u092F\u093E \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F \u0938\u0947 \u092A\u0941\u0937\u094D\u091F\u093F \u0915\u0930\u0947\u0902\u0964`
+          : `For "${activeSymptomObj.en}", ${medB.name.en} aligns more closely with this symptom than ${medA.name.en}. Confirm with a doctor or pharmacist before taking.`;
       }
     }
-    return copy.generalGuidance(medA.name[lang], medA.symptom[lang], medB.name[lang], medB.symptom[lang]);
-  }, [activeSymptomObj, copy, lang, medA, medB, sameSalt, selectedSymptom]);
+    return isHindi
+      ? `\u0928\u0940\u091A\u0947 ${medA.name.hi} (${medA.symptom.hi}) \u0914\u0930 ${medB.name.hi} (${medB.symptom.hi}) \u0915\u0940 \u0924\u0941\u0932\u0928\u093E \u0926\u0947\u0916\u0947\u0902, \u0914\u0930 \u0915\u094C\u0928-\u0938\u0940 \u0926\u0935\u093E\u0908 \u0932\u0947\u0928\u0940 \u0939\u0948 \u0907\u0938\u0915\u0940 \u092A\u0941\u0937\u094D\u091F\u093F \u0921\u0949\u0915\u094D\u091F\u0930 \u092F\u093E \u092B\u093E\u0930\u094D\u092E\u093E\u0938\u093F\u0938\u094D\u091F \u0938\u0947 \u0915\u0930\u0947\u0902\u0964`
+      : `Compare ${medA.name.en} (${medA.symptom.en}) and ${medB.name.en} (${medB.symptom.en}) below, and confirm with a doctor or pharmacist which medicine to take.`;
+  }, [activeSymptomObj, isHindi, medA, medB, sameSalt, selectedSymptom]);
 
   return (
-    <section className="panel compare-panel" aria-label={copy.heading}>
+    <section className="panel compare-panel" aria-label={t("Compare Two Medicine Photos")}>
       <div className="panel-header">
-        <span className="eyebrow">{copy.eyebrow}</span>
-        <h2>{copy.heading}</h2>
-        <p className="muted">{copy.subtitle}</p>
+        <span className="eyebrow">{t("TWO-IMAGE MEDICINE COMPARE")}</span>
+        <h2>{t("Compare Two Medicine Photos")}</h2>
+        <p className="muted">
+          {t("Upload two medicine photos, select a symptom, and compare details side by side. Decision-support only—confirm with a doctor or pharmacist before taking any medicine.")}
+        </p>
       </div>
 
       <div className="compare-controls card">
-        <div className="symptom-pills" role="group" aria-label={copy.symptomGroupLabel}>
+        <div className="symptom-pills" role="group" aria-label={t("Filter by symptom")}>
           {SYMPTOMS.map((sym) => {
             const active = selectedSymptom === sym.id;
             return (
@@ -313,7 +266,7 @@ export default function MedicineCompare() {
         <div className="compare-selectors">
           <div className="field">
             <label htmlFor="med-img-a">
-              <span>{copy.photo1}</span>
+              <span>{t("Photo 1 (Medicine A)")}</span>
             </label>
             <input
               id="med-img-a"
@@ -324,19 +277,19 @@ export default function MedicineCompare() {
             {previewA && (
               <img
                 src={previewA}
-                alt={imageA?.name ? `${copy.fileLabel}: ${imageA.name}` : copy.photo1}
+                alt={imageA?.name ? `${t("Uploaded file")}: ${imageA.name}` : t("Photo 1 (Medicine A)")}
               />
             )}
             {imageA && (
               <small className="muted">
-                {copy.fileLabel}: {imageA.name}
+                {t("Uploaded file")}: {imageA.name}
               </small>
             )}
           </div>
 
           <div className="field">
             <label htmlFor="med-img-b">
-              <span>{copy.photo2}</span>
+              <span>{t("Photo 2 (Medicine B)")}</span>
             </label>
             <input
               id="med-img-b"
@@ -347,12 +300,12 @@ export default function MedicineCompare() {
             {previewB && (
               <img
                 src={previewB}
-                alt={imageB?.name ? `${copy.fileLabel}: ${imageB.name}` : copy.photo2}
+                alt={imageB?.name ? `${t("Uploaded file")}: ${imageB.name}` : t("Photo 2 (Medicine B)")}
               />
             )}
             {imageB && (
               <small className="muted">
-                {copy.fileLabel}: {imageB.name}
+                {t("Uploaded file")}: {imageB.name}
               </small>
             )}
           </div>
@@ -360,7 +313,7 @@ export default function MedicineCompare() {
 
         <div className="compare-selectors">
           <label className="field">
-            <span>{copy.select1}</span>
+            <span>{t("Selected Medicine 1")}</span>
             <select value={medAId} onChange={(e) => setMedAId(e.target.value)}>
               {MEDICINE_OPTIONS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -371,7 +324,7 @@ export default function MedicineCompare() {
           </label>
 
           <label className="field">
-            <span>{copy.select2}</span>
+            <span>{t("Selected Medicine 2")}</span>
             <select value={medBId} onChange={(e) => setMedBId(e.target.value)}>
               {MEDICINE_OPTIONS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -389,7 +342,7 @@ export default function MedicineCompare() {
         )}
 
         <div className="alert-banner" role="status">
-          <strong>{copy.guidancePrefix}</strong> {suggestionText}
+          <strong>{t("Guidance:")}</strong> {suggestionText}
         </div>
       </div>
 
@@ -397,34 +350,34 @@ export default function MedicineCompare() {
         <table className="compare-table">
           <thead>
             <tr>
-              <th>{copy.colPoint}</th>
+              <th>{t("Comparison Point")}</th>
               <th>{medA.name[lang]}</th>
               <th>{medB.name[lang]}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>{copy.rowSymptom}</strong></td>
+              <td><strong>{t("Symptom / Condition")}</strong></td>
               <td>{medA.symptom[lang]}</td>
               <td>{medB.symptom[lang]}</td>
             </tr>
             <tr>
-              <td><strong>{copy.rowSalt}</strong></td>
+              <td><strong>{t("Active Salt")}</strong></td>
               <td>{medA.salt[lang]}</td>
               <td>{medB.salt[lang]}</td>
             </tr>
             <tr>
-              <td><strong>{copy.rowBestFor}</strong></td>
+              <td><strong>{t("Best For")}</strong></td>
               <td>{medA.bestFor[lang]}</td>
               <td>{medB.bestFor[lang]}</td>
             </tr>
             <tr>
-              <td><strong>{copy.rowWhenToChoose}</strong></td>
+              <td><strong>{t("When It Fits")}</strong></td>
               <td>{medA.whenToChoose[lang]}</td>
               <td>{medB.whenToChoose[lang]}</td>
             </tr>
             <tr>
-              <td><strong>{copy.rowCaution}</strong></td>
+              <td><strong>{t("Safety Caution")}</strong></td>
               <td>{medA.caution[lang]}</td>
               <td>{medB.caution[lang]}</td>
             </tr>

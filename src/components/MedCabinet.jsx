@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
+import { useLanguage } from '../i18n.js'
 import './MedCabinet.css'
 
 const STORAGE_KEY = 'medsafe_pill_cabinet_v1'
@@ -15,6 +16,8 @@ const LABELS = [
 ]
 
 export default function MedCabinet({ medicines = [] }) {
+  const { t } = useLanguage()
+
   const [items, setItems] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
@@ -109,21 +112,25 @@ export default function MedCabinet({ medicines = [] }) {
       const exp = new Date(`${item.expiryDate}T00:00:00`)
       const daysToExpiry = Math.ceil((exp - today) / (1000 * 60 * 60 * 24))
       if (daysToExpiry < 0) {
-        return { level: 'danger', badge: 'Expired — Do Not Use', daysLeft: 0 }
+        return { level: 'danger', badge: t('Expired — Do Not Use'), daysLeft: 0 }
       }
       if (daysToExpiry <= 30) {
-        return { level: 'warn', badge: `Expires in ${daysToExpiry}d`, daysLeft: Math.floor(item.stock / item.dailyDose) }
+        return {
+          level: 'warn',
+          badge: t('Expires in {days}d', { days: daysToExpiry }),
+          daysLeft: Math.floor(item.stock / item.dailyDose)
+        }
       }
     }
 
     const daysLeft = Math.floor(item.stock / item.dailyDose)
     if (item.stock === 0) {
-      return { level: 'danger', badge: 'Out of Stock', daysLeft: 0 }
+      return { level: 'danger', badge: t('Out of Stock'), daysLeft: 0 }
     }
     if (daysLeft <= 4) {
-      return { level: 'warn', badge: `Low Stock (${daysLeft}d left)`, daysLeft }
+      return { level: 'warn', badge: t('Low Stock ({days}d left)', { days: daysLeft }), daysLeft }
     }
-    return { level: 'ok', badge: 'Safe & Stocked', daysLeft }
+    return { level: 'ok', badge: t('Safe & Stocked'), daysLeft }
   }
 
   const alertsCount = items.filter((i) => evaluateStatus(i).level !== 'ok').length
@@ -132,59 +139,59 @@ export default function MedCabinet({ medicines = [] }) {
     <section className="cab-container">
       <div className="cab-banner">
         <div>
-          <span className="cab-banner-tag">Home Medicine Inventory</span>
-          <h2>Pill Stock, Refill & Expiry Tracker</h2>
-          <p>Organize medicines by label, track strip counts, and catch expiry dates early.</p>
+          <span className="cab-banner-tag">{t('Home Medicine Inventory')}</span>
+          <h2>{t('Pill Stock, Refill & Expiry Tracker')}</h2>
+          <p>{t('Organize medicines by label, track strip counts, and catch expiry dates early.')}</p>
         </div>
         <div className="cab-stats-row">
           <div className="cab-stat-pill">
             <span className="cab-stat-num">{items.length}</span>
-            <span>Total Meds</span>
+            <span>{t('Total Meds')}</span>
           </div>
           <div className="cab-stat-pill">
             <span className="cab-stat-num">{alertsCount}</span>
-            <span>Active Alerts</span>
+            <span>{t('Active Alerts')}</span>
           </div>
         </div>
       </div>
 
       <form className="cab-form-card" onSubmit={handleAdd}>
         <div className="cab-form-header">
-          <h3 className="cab-form-title">Add Medicine to Cabinet</h3>
+          <h3 className="cab-form-title">{t('Add Medicine to Cabinet')}</h3>
           {Array.isArray(medicines) && medicines.length > 0 && (
             <button type="button" className="cab-btn-refill" onClick={importFromPrescription}>
-              + Sync from Prescription ({medicines.length})
+              + {t('Sync from Prescription ({count})', { count: medicines.length })}
             </button>
           )}
         </div>
 
         <div className="cab-form-grid">
           <label className="cab-field">
-            Medicine Name *
+            {t('Medicine Name *')}
             <input
               className="cab-input"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Telma 40 / Pan-D"
+              placeholder={t('e.g. Telma 40 / Pan-D')}
             />
           </label>
 
           <label className="cab-field">
-            Category Label
+            {t('Category Label')}
             <select
               className="cab-input"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
             >
               {LABELS.map((lbl) => (
-                <option key={lbl} value={lbl}>{lbl}</option>
+                <option key={lbl} value={lbl}>{t(lbl)}</option>
               ))}
             </select>
           </label>
 
           <label className="cab-field">
-            Tablets Available
+            {t('Tablets Available')}
             <input
               type="number"
               min="0"
@@ -195,7 +202,7 @@ export default function MedCabinet({ medicines = [] }) {
           </label>
 
           <label className="cab-field">
-            Tablets / Day
+            {t('Tablets / Day')}
             <input
               type="number"
               min="1"
@@ -206,7 +213,7 @@ export default function MedCabinet({ medicines = [] }) {
           </label>
 
           <label className="cab-field">
-            Strip Expiry Date
+            {t('Strip Expiry Date')}
             <input
               type="date"
               className="cab-input"
@@ -216,12 +223,12 @@ export default function MedCabinet({ medicines = [] }) {
           </label>
         </div>
 
-        <button type="submit" className="cab-add-btn">+ Save to Med Cabinet</button>
+        <button type="submit" className="cab-add-btn">+ {t('Save to Med Cabinet')}</button>
       </form>
 
       {items.length === 0 ? (
         <div className="cab-form-card" style={{ textAlign: 'center', color: '#64748b' }}>
-          Your medicine cabinet is empty. Add your daily medicines with a category label above!
+          {t('Your medicine cabinet is empty. Add your daily medicines with a category label above!')}
         </div>
       ) : (
         <div className="cab-grid">
@@ -229,8 +236,9 @@ export default function MedCabinet({ medicines = [] }) {
             const status = evaluateStatus(item)
             const maxVal = Math.max(item.maxStock || 10, item.stock, 1)
             const pct = Math.min(100, Math.round((item.stock / maxVal) * 100))
+            const itemLabelText = t(item.label || 'Daily Care')
             const waOrderText = encodeURIComponent(
-              `Hello, I need to reorder medicine:\n• ${item.name} [${item.label || 'Medicine'}] (1-2 strips)\nSent via MedSafe`
+              `${t('Hello, I need to reorder medicine:')}\n• ${item.name} [${itemLabelText}] (1-2 ${t('strips')})\n${t('Sent via MedSafe')}`
             )
 
             return (
@@ -238,7 +246,7 @@ export default function MedCabinet({ medicines = [] }) {
                 <div>
                   <div className="cab-item-top">
                     <div>
-                      <span className="cab-label-pill">{item.label || 'Daily Care'}</span>
+                      <span className="cab-label-pill">{itemLabelText}</span>
                       <h4 className="cab-item-name">{item.name}</h4>
                     </div>
                     <span className={`cab-status-badge badge-${status.level}`}>{status.badge}</span>
@@ -246,8 +254,8 @@ export default function MedCabinet({ medicines = [] }) {
 
                   <div className="cab-stock-bar-wrap">
                     <div className="cab-stock-bar-meta">
-                      <span>{item.stock} tablets left</span>
-                      <span>~{status.daysLeft} days supply</span>
+                      <span>{t('{count} tablets left', { count: item.stock })}</span>
+                      <span>~{t('{days} days supply', { days: status.daysLeft })}</span>
                     </div>
                     <div className="cab-stock-track">
                       <div
@@ -258,17 +266,17 @@ export default function MedCabinet({ medicines = [] }) {
                   </div>
 
                   <div className="cab-item-details">
-                    <span><strong>Dose:</strong> {item.dailyDose} / day</span>
-                    <span><strong>Expiry:</strong> {item.expiryDate || 'Not set'}</span>
+                    <span><strong>{t('Dose')}:</strong> {t('{dose} / day', { dose: item.dailyDose })}</span>
+                    <span><strong>{t('Expiry')}:</strong> {item.expiryDate || t('Not set')}</span>
                   </div>
                 </div>
 
                 <div className="cab-actions">
                   <button type="button" className="cab-btn-dose" onClick={() => takeOneDose(item.id)}>
-                    -1 Taken
+                    {t('-1 Taken')}
                   </button>
                   <button type="button" className="cab-btn-refill" onClick={() => addRefillStrip(item.id)}>
-                    +10 Refill
+                    {t('+10 Refill')}
                   </button>
                   <a
                     href={`https://wa.me/?text=${waOrderText}`}
@@ -276,10 +284,10 @@ export default function MedCabinet({ medicines = [] }) {
                     rel="noopener noreferrer"
                     className="cab-btn-order"
                   >
-                    Order
+                    {t('Order')}
                   </a>
                   <button type="button" className="cab-btn-del" onClick={() => deleteItem(item.id)}>
-                    Delete
+                    {t('Delete')}
                   </button>
                 </div>
               </div>
