@@ -1,4 +1,5 @@
-import MedCabinet from './components/MedCabinet.jsx'
+﻿import MedCabinet from './components/MedCabinet.jsx'
+import MedicineCompare from './components/MedicineCompare.jsx'
 import EmergencyCard from './components/EmergencyCard.jsx'
 ﻿import Reminders from './components/RemindersNew.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -736,6 +737,7 @@ function App() {
           <button type="button" role="tab" aria-selected={activeScreen === 'reminders'} className={activeScreen === 'reminders' ? 'active' : ''} onClick={() => setActiveScreen('reminders')}><span aria-hidden="true">?</span><span>Reminders</span></button>
         <button type="button" role="tab" aria-selected={activeScreen === 'emergency'} className={activeScreen === 'emergency' ? 'active' : ''} onClick={() => setActiveScreen('emergency')}><span aria-hidden="true">+</span><span>{t('Emergency ID')}</span></button>
         <button type="button" role="tab" aria-selected={activeScreen === 'cabinet'} className={activeScreen === 'cabinet' ? 'active' : ''} onClick={() => setActiveScreen('cabinet')}><span aria-hidden="true">💊</span><span>{t('Med Cabinet')}</span></button>
+        <button type="button" role="tab" aria-selected={activeScreen === 'compare'} className={activeScreen === 'compare' ? 'active' : ''} onClick={() => setActiveScreen('compare')}><span>Compare</span></button>
         </nav>
 
       <main hidden={activeScreen !== 'prescription'}>
@@ -1055,6 +1057,10 @@ function App() {
         <MedCabinet medicines={medicines} />
       </div>
 
+      <div className="compare-screen-wrap" hidden={activeScreen !== 'compare'}>
+        <MedicineCompare />
+      </div>
+
       <footer className="footer">
         <div className="footer-mark">âœš <strong>MedSafe</strong></div>
         <p>{t('This is not medical advice. Always confirm with your doctor or pharmacist.')}</p>
@@ -1065,3 +1071,5 @@ function App() {
 }
 
 export default App
+
+
