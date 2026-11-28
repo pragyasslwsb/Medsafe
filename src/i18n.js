@@ -550,7 +550,6 @@ const messagePairs = [
   ['Print / Save PDF', '\u092A\u094D\u0930\u093F\u0902\u091F / PDF \u0938\u0947\u0935 \u0915\u0930\u0947\u0902'],
   ['Download Doctor Report (.txt)', '\u0921\u0949\u0915\u094D\u091F\u0930 \u0930\u093F\u092A\u094B\u0930\u094D\u091F \u0921\u093E\u0909\u0928\u0932\u094B\u0921 \u0915\u0930\u0947\u0902 (.txt)'],
   ['Share Emergency Card on WhatsApp', '\u0935\u094D\u0939\u0949\u091F\u094D\u0938\u0905\u0948\u092A \u092A\u0930 \u0907\u092E\u0930\u094D\u091C\u0947\u0902\u0938\u0940 \u0915\u093E\u0930\u094D\u0921 \u0936\u0947\u092F\u0930 \u0915\u0930\u0947\u0902']
-  ['Reminders', '\u0930\u093F\u092E\u093E\u0907\u0902\u0921\u0930\u094D\u0938'],
   ['Med Cabinet', '\u0926\u0935\u093E\u0908 \u0915\u0948\u092C\u093F\u0928\u0947\u091F'],
   ['Emergency ID', '\u0907\u092E\u0930\u094D\u091C\u0947\u0902\u0938\u0940 ID'],
   ['TWO-IMAGE MEDICINE COMPARE', '\u0926\u094B \u0926\u0935\u093E\u0907\u092F\u094B\u0902 \u0915\u0940 \u0924\u0941\u0932\u0928\u093E'],
@@ -569,12 +568,25 @@ const messagePairs = [
   ['Active Salt', '\u092E\u0941\u0916\u094D\u092F \u0938\u093E\u0932\u094D\u091F'],
   ['Best For', '\u0915\u093F\u0938 \u0915\u093E\u092E \u0906\u0924\u0940 \u0939\u0948'],
   ['When It Fits', '\u0915\u092C \u0909\u092A\u092F\u0941\u0915\u094D\u0924 \u0939\u0948'],
-  ['Safety Caution', '\u0938\u093E\u0935\u0927\u093E\u0928\u0940']
+  ['Safety Caution', '\u0938\u093E\u0935\u0927\u093E\u0928\u0940'],
+  ['Reminders', '\u0930\u093F\u092E\u093E\u0907\u0902\u0921\u0930'],
+  ['Medicine Calendar & Live Timer', '\u0926\u0935\u093E \u0915\u0948\u0932\u0947\u0902\u0921\u0930 \u0914\u0930 \u0932\u093E\u0907\u0935 \u091F\u093E\u0907\u092E\u0930'],
+  ['Set Reminder & Timer', '\u0930\u093F\u092E\u093E\u0907\u0902\u0921\u0930 \u0914\u0930 \u091F\u093E\u0907\u092E\u0930 \u0938\u0947\u091F \u0915\u0930\u0947\u0902'],
+  ['Reminders on', '\u0930\u093F\u092E\u093E\u0907\u0902\u0921\u0930 \u2014'],
+  ['No reminders scheduled for', '\u0907\u0938 \u0924\u093E\u0930\u0940\u0916 \u0915\u0947 \u0932\u093F\u090F \u0915\u094B\u0908 \u0930\u093F\u092E\u093E\u0907\u0902\u0921\u0930 \u0928\u0939\u0940\u0902 \u0939\u0948 \u2014']
 ]
 
 export const dictionaries = {
-  'en-IN': Object.fromEntries(messagePairs.map(([english]) => [english, english])),
-  'hi-IN': Object.fromEntries(messagePairs),
+  'en-IN': Object.fromEntries(
+    (Array.isArray(messagePairs) ? messagePairs : [])
+      .filter((pair) => Array.isArray(pair) && typeof pair[0] === 'string')
+      .map((pair) => [pair[0], pair[0]])
+  ),
+  'hi-IN': Object.fromEntries(
+    (Array.isArray(messagePairs) ? messagePairs : [])
+      .filter((pair) => Array.isArray(pair) && typeof pair[0] === 'string' && pair.length >= 2 && pair[1] != null)
+      .map((pair) => [pair[0], String(pair[1])])
+  ),
 }
 
 export function translate(message, language = 'en-IN', values = {}) {

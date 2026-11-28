@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLanguage } from './i18n.js'
 import './LabReport.css'
 
@@ -309,7 +309,8 @@ function LabReport() {
     let active = true
     async function restoreSession() {
         try {
-          const response = await fetch('/api/auth/me')
+          const response = await fetch('/api/auth/me').catch(() => null)
+          if (!response || !response.ok) return
           const result = await response.json()
           if (!response.ok) {
             if (response.status !== 401 && active) setAuthError(result.error || 'Account service is currently unavailable.')
@@ -1045,3 +1046,4 @@ function LabReport() {
 }
 
 export default LabReport
+

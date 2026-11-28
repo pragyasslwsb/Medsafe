@@ -1,7 +1,18 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLanguage } from '../i18n.js'
 import './RemindersNew.css'
 
 const STORAGE_KEY = 'medsafe_calendar_reminders_v1'
+
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const WEEKDAYS_HI = ['\u0930\u0935\u093F', '\u0938\u094B\u092E', '\u092E\u0902\u0917\u0932', '\u092C\u0941\u0927', '\u0917\u0941\u0930\u0941', '\u0936\u0941\u0915\u094D\u0930', '\u0936\u0928\u093F']
+
+const MEAL_OPTIONS = [
+  { value: 'After food', en: 'After food', hi: '\u0916\u093E\u0928\u0947 \u0915\u0947 \u092C\u093E\u0926' },
+  { value: 'Before food', en: 'Before food', hi: '\u0916\u093E\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947' },
+  { value: 'Empty stomach', en: 'Empty stomach', hi: '\u0916\u093E\u0932\u0940 \u092A\u0947\u091F' },
+  { value: 'Before sleep', en: 'Before sleep', hi: '\u0938\u094B\u0928\u0947 \u0938\u0947 \u092A\u0939\u0932\u0947' }
+]
 
 function formatDateKey(dateObj) {
   const y = dateObj.getFullYear()
@@ -58,6 +69,10 @@ function playAlarmTone() {
 }
 
 export default function RemindersNew() {
+  const { language } = useLanguage()
+  const isHi = language === 'hi-IN'
+  const tx = (en, hi) => (isHi ? hi : en)
+
   const [now, setNow] = useState(() => new Date())
   const todayKey = formatDateKey(now)
 
@@ -68,7 +83,6 @@ export default function RemindersNew() {
   const [medicineName, setMedicineName] = useState('')
   const [dosage, setDosage] = useState('')
 
-  // Flexible Any-Time State (Hour 01-12, Minute 00-59, AM/PM)
   const [hour12, setHour12] = useState('08')
   const [minute, setMinute] = useState('00')
   const [period, setPeriod] = useState('AM')
@@ -95,7 +109,6 @@ export default function RemindersNew() {
     }
   }, [reminders])
 
-  // 1-second live timer & alarm trigger
   useEffect(() => {
     const interval = setInterval(() => {
       const current = new Date()
@@ -113,8 +126,10 @@ export default function RemindersNew() {
           playAlarmTone()
 
           if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification('MedSafe Medicine Alarm', {
-              body: `Time to take ${r.medicineName} (${r.dosage}) - ${r.mealNote}`
+            new Notification(isHi ? 'MedSafe दवा अलार्म' : 'MedSafe Medicine Alarm', {
+              body: isHi
+                ? `${r.medicineName} (${r.dosage}) लेने का समय — ${r.mealNote}`
+                : `Time to take ${r.medicineName} (${r.dosage}) - ${r.mealNote}`
             })
           }
         }
@@ -122,9 +137,8 @@ export default function RemindersNew() {
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [])
+  }, [isHi])
 
-  // Repeat beep every 4 seconds while alarm banner is open
   useEffect(() => {
     if (!activeAlarm) return
     const beepLoop = setInterval(() => playAlarmTone(), 4000)
@@ -157,7 +171,6 @@ export default function RemindersNew() {
     setPeriod(p)
   }
 
-  // Find next upcoming untaken reminder for live header timer
   const nextUpcoming = useMemo(() => {
     const nowMs = now.getTime()
     const upcoming = reminders
@@ -195,7 +208,7 @@ export default function RemindersNew() {
       date: selectedDate,
       time: selectedTime24,
       medicineName: medicineName.trim(),
-      dosage: dosage.trim() || '1 tablet',
+      dosage: dosage.trim() || tx('1 tablet', '1 गोली'),
       mealNote,
       taken: false,
       notified: false
@@ -232,19 +245,31 @@ export default function RemindersNew() {
     if (activeAlarm?.id === id) setActiveAlarm(null)
   }
 
+  const getMealLabel = (note) => {
+    const found = MEAL_OPTIONS.find((opt) => opt.value === note)
+    return found ? tx(found.en, found.hi) : note
+  }
+
   const selectedDateReminders = reminders.filter((r) => r.date === selectedDate)
 
   return (
     <section className="rem-container">
       <div className="rem-header-banner">
         <div>
-          <h2>Medicine Calendar & Live Timer</h2>
-          <p>Pick any date and exact minute — live countdown & sound alarm included.</p>
+          <h2>{tx('Medicine Calendar & Live Timer', 'दवा कैलेंडर और लाइव टाइमर')}</h2>
+          <p>
+            {tx(
+              'Pick any date and exact minute — live countdown & sound alarm included.',
+              'कोई भी तारीख और सही समय चुनें — लाइव काउंटडाउन और साउंड अलार्म के साथ।'
+            )}
+          </p>
         </div>
 
         <div className="live-timer-box">
           <div className="live-timer-label">
-            {nextUpcoming ? 'Next Dose Countdown' : 'No Upcoming Dose'}
+            {nextUpcoming
+              ? tx('Next Dose Countdown', 'अगली खुराक का काउंटडाउन')
+              : tx('No Upcoming Dose', 'कोई आगामी खुराक नहीं')}
           </div>
           <div className="live-timer-clock">
             {nextUpcoming ? formatCountdown(nextUpcoming.diffMs) : '--:--:--'}
@@ -252,7 +277,7 @@ export default function RemindersNew() {
           <div className="live-timer-med">
             {nextUpcoming
               ? `${nextUpcoming.medicineName} • ${format12Hour(nextUpcoming.time)}`
-              : 'Schedule a dose below'}
+              : tx('Schedule a dose below', 'नीचे खुराक का समय सेट करें')}
           </div>
         </div>
       </div>
@@ -261,23 +286,25 @@ export default function RemindersNew() {
         <div className="alarm-ringing-banner" role="alert">
           <div>
             <strong style={{ fontSize: '1.15rem', display: 'block' }}>
-              TIME FOR MEDICINE: {activeAlarm.medicineName} ({activeAlarm.dosage})
+              {tx('TIME FOR MEDICINE', 'दवा लेने का समय')}: {activeAlarm.medicineName} ({activeAlarm.dosage})
             </strong>
-            <span>{activeAlarm.mealNote} • Scheduled at {format12Hour(activeAlarm.time)}</span>
+            <span>
+              {getMealLabel(activeAlarm.mealNote)} • {tx('Scheduled at', 'निर्धारित समय')}{' '}
+              {format12Hour(activeAlarm.time)}
+            </span>
           </div>
           <div className="alarm-ringing-actions">
             <button type="button" className="alarm-btn-taken" onClick={() => toggleTaken(activeAlarm.id)}>
-              ✓ Mark Taken & Stop
+              {tx('✓ Mark Taken & Stop', '✓ ली गई और बंद करें')}
             </button>
             <button type="button" className="alarm-btn-snooze" onClick={() => snoozeAlarm(activeAlarm)}>
-              Snooze 5 Min
+              {tx('Snooze 5 Min', '5 मिनट बाद याद दिलाएं')}
             </button>
           </div>
         </div>
       )}
 
       <div className="rem-grid-layout">
-        {/* Left: Interactive Calendar */}
         <div className="rem-card">
           <div className="cal-nav">
             <button
@@ -285,22 +312,25 @@ export default function RemindersNew() {
               className="cal-nav-btn"
               onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
             >
-              ← Prev
+              {tx('← Prev', '← पिछला')}
             </button>
             <h3 className="cal-month-title">
-              {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
+              {currentMonth.toLocaleString(isHi ? 'hi-IN' : 'en-US', {
+                month: 'long',
+                year: 'numeric'
+              })}
             </h3>
             <button
               type="button"
               className="cal-nav-btn"
               onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
             >
-              Next →
+              {tx('Next →', 'अगला →')}
             </button>
           </div>
 
           <div className="cal-weekdays">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+            {(isHi ? WEEKDAYS_HI : WEEKDAYS_EN).map((day) => (
               <div key={day}>{day}</div>
             ))}
           </div>
@@ -328,60 +358,65 @@ export default function RemindersNew() {
           </div>
         </div>
 
-        {/* Right: Any-Time Slot Picker & Timer Form */}
         <form className="rem-card" onSubmit={handleAddReminder}>
-          <h3 className="rem-form-title">Set Reminder & Timer</h3>
-          <div className="selected-date-pill">Selected Date: {selectedDate}</div>
+          <h3 className="rem-form-title">{tx('Set Reminder & Timer', 'रिमाइंडर और टाइमर सेट करें')}</h3>
+          <div className="selected-date-pill">
+            {tx('Selected Date', 'चुनी गई तारीख')}: {selectedDate}
+          </div>
 
           <label className="rem-field">
-            Medicine Name *
+            {tx('Medicine Name *', 'दवा का नाम *')}
             <input
               className="rem-input"
               required
               value={medicineName}
               onChange={(e) => setMedicineName(e.target.value)}
-              placeholder="e.g. Dolo 650 / Metformin"
+              placeholder={tx('e.g. Dolo 650 / Metformin', 'जैसे: Dolo 650 / Metformin')}
             />
           </label>
 
           <label className="rem-field">
-            Dosage
+            {tx('Dosage', 'खुराक (Dosage)')}
             <input
               className="rem-input"
               value={dosage}
               onChange={(e) => setDosage(e.target.value)}
-              placeholder="e.g. 1 Tablet / 10 ml"
+              placeholder={tx('e.g. 1 Tablet / 10 ml', 'जैसे: 1 गोली / 10 ml')}
             />
           </label>
 
           <div className="rem-field">
-            <span>Choose Any Time Slot (Hour : Minute : AM/PM)</span>
+            <span>{tx('Choose Any Time Slot (Hour : Minute : AM/PM)', 'समय चुनें (घंटा : मिनट : AM/PM)')}</span>
             <div className="any-time-picker-row">
               <select
                 className="rem-input"
-                aria-label="Hour"
+                aria-label={tx('Hour', 'घंटा')}
                 value={hour12}
                 onChange={(e) => setHour12(e.target.value)}
               >
                 {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((h) => (
-                  <option key={h} value={h}>{h} hr</option>
+                  <option key={h} value={h}>
+                    {h} {tx('hr', 'घं')}
+                  </option>
                 ))}
               </select>
 
               <select
                 className="rem-input"
-                aria-label="Minute"
+                aria-label={tx('Minute', 'मिनट')}
                 value={minute}
                 onChange={(e) => setMinute(e.target.value)}
               >
                 {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((m) => (
-                  <option key={m} value={m}>{m} min</option>
+                  <option key={m} value={m}>
+                    {m} {tx('min', 'मि')}
+                  </option>
                 ))}
               </select>
 
               <select
                 className="rem-input"
-                aria-label="AM or PM"
+                aria-label={tx('AM or PM', 'AM या PM')}
                 value={period}
                 onChange={(e) => setPeriod(e.target.value)}
               >
@@ -395,54 +430,59 @@ export default function RemindersNew() {
               className="rem-input"
               value={selectedTime24}
               onChange={(e) => handleExactTimeInput(e.target.value)}
-              aria-label="Exact time input"
+              aria-label={tx('Exact time input', 'सही समय दर्ज करें')}
             />
 
             <div className="quick-offset-row">
               <button type="button" className="quick-offset-btn" onClick={() => setQuickMinutesFromNow(1)}>
-                +1 Min (Test Timer)
+                {tx('+1 Min (Test Timer)', '+1 मिनट (टेस्ट)')}
               </button>
               <button type="button" className="quick-offset-btn" onClick={() => setQuickMinutesFromNow(15)}>
-                +15 Mins
+                {tx('+15 Mins', '+15 मिनट')}
               </button>
               <button type="button" className="quick-offset-btn" onClick={() => setQuickMinutesFromNow(60)}>
-                +1 Hour
+                {tx('+1 Hour', '+1 घंटा')}
               </button>
               <button type="button" className="quick-offset-btn" onClick={() => setQuickMinutesFromNow(240)}>
-                +4 Hours
+                {tx('+4 Hours', '+4 घंटे')}
               </button>
             </div>
           </div>
 
           <label className="rem-field">
-            Instruction
+            {tx('Instruction', 'निर्देश')}
             <select
               className="rem-input"
               value={mealNote}
               onChange={(e) => setMealNote(e.target.value)}
             >
-              <option value="After food">After food</option>
-              <option value="Before food">Before food</option>
-              <option value="Empty stomach">Empty stomach</option>
-              <option value="Before sleep">Before sleep</option>
+              {MEAL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {tx(opt.en, opt.hi)}
+                </option>
+              ))}
             </select>
           </label>
 
           <button type="submit" className="rem-submit-btn">
-            Start Timer for {format12Hour(selectedTime24)}
+            {tx('Start Timer for', 'टाइमर शुरू करें —')} {format12Hour(selectedTime24)}
           </button>
         </form>
       </div>
 
-      {/* Scheduled Reminders for Selected Date */}
       <div className="rem-list-section">
         <h3 className="rem-form-title">
-          Reminders on {selectedDate} ({selectedDateReminders.length})
+          {tx('Reminders on', 'रिमाइंडर —')} {selectedDate} ({selectedDateReminders.length})
         </h3>
 
         {selectedDateReminders.length === 0 ? (
           <div className="rem-card" style={{ textAlign: 'center', color: '#64748b' }}>
-            No reminders scheduled for <strong>{selectedDate}</strong>. Select any date & time above to start a timer!
+            {tx('No reminders scheduled for', 'इस तारीख के लिए कोई रिमाइंडर नहीं है —')}{' '}
+            <strong>{selectedDate}</strong>.{' '}
+            {tx(
+              'Select any date & time above to start a timer!',
+              'टाइमर शुरू करने के लिए ऊपर तारीख और समय चुनें!'
+            )}
           </div>
         ) : (
           selectedDateReminders.map((item) => {
@@ -452,13 +492,19 @@ export default function RemindersNew() {
             return (
               <div key={item.id} className={`rem-item-card ${item.taken ? 'taken' : ''}`}>
                 <div className="rem-item-main">
-                  <h4>{item.medicineName} — {item.dosage}</h4>
+                  <h4>
+                    {item.medicineName} — {item.dosage}
+                  </h4>
                   <div className="rem-item-meta">
-                    <span><strong>Time:</strong> {format12Hour(item.time)}</span>
-                    <span>• {item.mealNote}</span>
+                    <span>
+                      <strong>{tx('Time', 'समय')}:</strong> {format12Hour(item.time)}
+                    </span>
+                    <span>• {getMealLabel(item.mealNote)}</span>
                     {!item.taken && (
                       <span className="countdown-pill">
-                        {diffMs > 0 ? `Starts in ${formatCountdown(diffMs)}` : 'Time Passed / Due'}
+                        {diffMs > 0
+                          ? `${tx('Starts in', 'शुरू होने में')} ${formatCountdown(diffMs)}`
+                          : tx('Time Passed / Due', 'समय बीत चुका / बाकी')}
                       </span>
                     )}
                   </div>
@@ -469,14 +515,14 @@ export default function RemindersNew() {
                     className="btn-taken"
                     onClick={() => toggleTaken(item.id)}
                   >
-                    {item.taken ? '✓ Taken' : 'Mark Taken'}
+                    {item.taken ? tx('✓ Taken', '✓ ली गई') : tx('Mark Taken', 'ली गई मार्क करें')}
                   </button>
                   <button
                     type="button"
                     className="btn-del"
                     onClick={() => deleteReminder(item.id)}
                   >
-                    Delete
+                    {tx('Delete', 'हटाएं')}
                   </button>
                 </div>
               </div>
