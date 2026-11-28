@@ -2,7 +2,6 @@
 import { useLanguage } from '../i18n.js'
 import './EmergencyCard.css'
 
-import { useLanguage } from '../i18n.js'
 const STORAGE_KEY = 'medsafe_emergency_card_v1'
 
 const PROFILE_LABELS = [
