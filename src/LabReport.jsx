@@ -795,35 +795,7 @@ function LabReport() {
             <span aria-hidden="true">●</span>
             {t('Signed in as')} <strong>{patient.name}</strong> · {patient.email}
           </div>
-        ) : (
-          <form className="lab-auth-form" onSubmit={handleAuthSubmit}>
-            <h3>{authMode === 'register' ? t('Create your private account') : t('Sign in to your account')}</h3>
-            {authMode === 'register' && (
-              <label>
-                <span>{t('Your name')}</span>
-                <input required autoComplete="name" maxLength="80" value={authForm.name} onChange={(event) => setAuthForm({ ...authForm, name: event.target.value })} />
-              </label>
-            )}
-            <label>
-              <span>{t('Email')}</span>
-              <input required type="email" autoComplete="email" maxLength="254" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} />
-            </label>
-            <label>
-              <span>{t('Password')} {authMode === 'register' && t('(10 characters minimum)')}</span>
-              <input required type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} minLength={authMode === 'register' ? 10 : undefined} maxLength="128" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
-            </label>
-            <div className="lab-auth-actions">
-              <button type="submit" className="lab-button lab-button-primary" disabled={authSubmitting}>
-                {authSubmitting ? t('Please wait…') : authMode === 'register' ? t('Create account') : t('Sign in')}
-              </button>
-              <button type="button" className="lab-text-button" onClick={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setAuthError('') }}>
-                {authMode === 'register' ? t('I already have an account') : t('Create a new account')}
-              </button>
-            </div>
-            {authError && <p className="lab-error" role="alert">{t(authError)}</p>}
-            <p className="lab-privacy-note">{t('Your reports are stored in your MongoDB Atlas account record and are accessible only after sign-in. Passwords are securely hashed; session tokens are kept in an HTTP-only cookie.')}</p>
-          </form>
-        )}
+        ) : null}
 
         {patient && (
           <>
