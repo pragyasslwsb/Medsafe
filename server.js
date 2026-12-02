@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 import 'dotenv/config'
 import bcrypt from 'bcryptjs'
@@ -226,11 +226,17 @@ function hasPngStructure(buffer) {
     || !buffer.readUInt32BE(16)
     || !buffer.readUInt32BE(20)
   ) return false
+
   const imageData = buffer.indexOf(Buffer.from('IDAT'), 33)
   const imageEnd = buffer.lastIndexOf(Buffer.from('IEND'))
-  return imageData >= 33 && imageEnd === buffer.length - 8
-}
 
+  return (
+    imageData >= 33
+    && imageEnd >= 4
+    && buffer.readUInt32BE(imageEnd - 4) === 0
+    && imageEnd + 8 <= buffer.length
+  )
+}
 function escapeFdaSearch(value) {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
 }

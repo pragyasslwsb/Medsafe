@@ -770,6 +770,7 @@ function App() {
         </div>
       )}
       <main hidden={activeScreen !== 'prescription'}>
+        <div hidden>
         <section className="hero">
           <div className="hero-copy">
             <span className="eyebrow"><span className="status-dot" /> {t('MADE FOR FAMILIES')}</span>
@@ -1053,6 +1054,7 @@ function App() {
             </section>
           </>
         )}
+        </div>
         <PrescriptionOcrBox />
       </main>
 
