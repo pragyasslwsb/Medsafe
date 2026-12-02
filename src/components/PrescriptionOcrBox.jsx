@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PrescriptionAskAi from "./PrescriptionAskAi";
 import { useLanguage } from "../i18n.js";
 import { translateMedicalText } from "../medicalTranslation.js";
@@ -239,6 +239,8 @@ export default function PrescriptionOcrBox({ onTextChange }) {
 
       setSourceText(finalText);
       setSourceExplanation(finalExplanation);
+      setExtractedText(finalText);
+      setExplanation(finalExplanation);
       setSourceTextLanguage("en-IN");
       setOriginalOcrText(rawText || finalText);
       setPreservedMedicalValues(Array.isArray(data?.medicines)
