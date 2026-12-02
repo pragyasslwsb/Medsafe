@@ -1,4 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "../i18n.js";
+import { translateMedicalText } from "../medicalTranslation.js";
 
 const QUICK_QUESTIONS = [
   "Is prescription mein kya-kya likha hai?",
@@ -264,11 +266,54 @@ function smartLocalFallback(question, rawText) {
 }
 
 export default function PrescriptionAskAi({ prescriptionText = "" }) {
+  const { language, t } = useLanguage();
   const [question, setQuestion] = useState("");
   const [filterText, setFilterText] = useState("");
   const [showAll100, setShowAll100] = useState(false);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [visibleQuestions, setVisibleQuestions] = useState(QUICK_QUESTIONS);
+
+  useEffect(() => {
+    let active = true;
+    void translateMedicalText(QUICK_QUESTIONS, language, language === "hi-IN" ? "en-IN" : "hi-IN")
+      .then((questions) => {
+        if (active) setVisibleQuestions(questions);
+      })
+      .catch(() => {
+        if (active) setVisibleQuestions(QUICK_QUESTIONS);
+      });
+    return () => { active = false; };
+  }, [language]);
+
+  useEffect(() => {
+    let active = true;
+    const aiMessages = messages
+      .map((message, index) => ({ message, index }))
+      .filter(({ message }) => message.role === "ai" && typeof message.sourceText === "string");
+    if (!aiMessages.length) return undefined;
+
+    void translateMedicalText(
+      aiMessages.map(({ message }) => message.sourceText),
+      language,
+      "auto",
+    ).then((translations) => {
+      if (!active) return;
+      setMessages((current) => {
+        let changed = false;
+        const next = [...current];
+        aiMessages.forEach(({ index }, resultIndex) => {
+          const text = translations[resultIndex];
+          if (next[index]?.text !== text) {
+            next[index] = { ...next[index], text };
+            changed = true;
+          }
+        });
+        return changed ? next : current;
+      });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [language, messages]);
 
   useEffect(() => {
     const trimmed = normalizeText(prescriptionText);
@@ -281,7 +326,9 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
       {
         id: "rx-ready",
         role: "ai",
-        text: "Prescription ready hai! Ismein jo bhi likha hai uske baare mein kuch bhi poochho — jawab AI ki tarah milega. Jo ismein nahi hai ya lab report/out-of-scope hai, uspar aayega: \"Ye prescription hai, isse ye extract nahi ho sakta.\"",
+        text: "Prescription is ready. Ask questions about information written on it.",
+        sourceText: "Prescription is ready. Ask questions about information written on it.",
+        sourceLanguage: "en-IN",
       },
     ]);
   }, [prescriptionText]);
@@ -289,10 +336,10 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
   const filteredQuestions = useMemo(() => {
     const f = filterText.trim().toLowerCase();
     const list = f
-      ? QUICK_QUESTIONS.filter((item) => item.toLowerCase().includes(f))
-      : QUICK_QUESTIONS;
+      ? visibleQuestions.filter((item) => item.toLowerCase().includes(f))
+      : visibleQuestions;
     return showAll100 || f ? list : list.slice(0, 12);
-  }, [filterText, showAll100]);
+  }, [filterText, showAll100, visibleQuestions]);
 
   if (!normalizeText(prescriptionText)) {
     return null;
@@ -323,6 +370,7 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
           question: finalQ,
           prescriptionText,
           history: nextHistory.slice(-8),
+          language,
         }),
       });
 
@@ -335,6 +383,8 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
               id: `rxa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               role: "ai",
               text: String(data.answer),
+              sourceText: String(data.answer),
+              sourceLanguage: language,
             },
           ]);
           setLoading(false);
@@ -346,12 +396,22 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
     }
 
     const fallbackReply = smartLocalFallback(finalQ, prescriptionText);
+    let displayReply = fallbackReply;
+    if (language === "hi-IN") {
+      try {
+        [displayReply] = await translateMedicalText([fallbackReply], language, "en-IN");
+      } catch {
+        displayReply = fallbackReply;
+      }
+    }
     setMessages((prev) => [
       ...prev,
       {
         id: `rxa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: "ai",
-        text: fallbackReply,
+        text: displayReply,
+        sourceText: displayReply,
+        sourceLanguage: language,
       },
     ]);
     setLoading(false);
@@ -368,9 +428,9 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: 17, color: "#0f172a" }}>Ask AI - Prescription Assistant (100 Questions)</h3>
+        <h3 style={{ margin: 0, fontSize: 17, color: "#0f172a" }}>{t("Ask AI — Prescription Assistant")}</h3>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 12, color: "#0f766e", fontWeight: 600 }}>{QUICK_QUESTIONS.length} Questions Ready</span>
+          <span style={{ fontSize: 12, color: "#0f766e", fontWeight: 600 }}>{t("{count} questions ready", { count: QUICK_QUESTIONS.length })}</span>
           <button
             type="button"
             onClick={() => setShowAll100((prev) => !prev)}
@@ -385,20 +445,20 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
               cursor: "pointer",
             }}
           >
-            {showAll100 ? "Kam dikhao (12)" : "Sabhi 100 dikhao"}
+            {showAll100 ? t("Show fewer questions") : t("Show all questions")}
           </button>
         </div>
       </div>
 
       <p style={{ margin: "6px 0 10px", fontSize: 13, color: "#475569" }}>
-        Jo is prescription mein hai uska AI reply aayega; jo ismein nahi hai ya lab report/out-of-scope hai uspar aayega: &ldquo;Ye prescription hai, isse ye extract nahi ho sakta.&rdquo;
+        {t("Ask about the information in this prescription. The assistant will say when information is missing or not included in the prescription.")}
       </p>
 
       <input
         type="text"
         value={filterText}
         onChange={(e) => setFilterText(e.target.value)}
-        placeholder="100 questions mein se dhoondho (jaise: date, doctor, dose, tablet, subah)..."
+        placeholder={t("Search questions (for example: date, doctor, dose, medicine)…")}
         style={{
           width: "100%",
           boxSizing: "border-box",
@@ -476,7 +536,7 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
             {msg.text}
           </div>
         ))}
-        {loading && <div style={{ fontSize: 12, color: "#64748b" }}>AI jawab bana raha hai...</div>}
+        {loading && <div style={{ fontSize: 12, color: "#64748b" }}>{t("Preparing an answer…")}</div>}
       </div>
 
       <form
@@ -490,7 +550,7 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Is prescription ke baare mein kuch bhi poochho..."
+          placeholder={t("Ask a question about this prescription…")}
           style={{
             flex: 1,
             padding: "9px 12px",
@@ -514,7 +574,7 @@ export default function PrescriptionAskAi({ prescriptionText = "" }) {
             cursor: !loading && question.trim() ? "pointer" : "not-allowed",
           }}
         >
-          Ask AI
+          {t("Ask AI")}
         </button>
       </form>
     </div>

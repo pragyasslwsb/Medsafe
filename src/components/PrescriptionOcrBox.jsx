@@ -1,11 +1,15 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 import PrescriptionAskAi from "./PrescriptionAskAi";
+import { useLanguage } from "../i18n.js";
+import { translateMedicalText } from "../medicalTranslation.js";
 
 const MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function PrescriptionOcrBox({ onTextChange }) {
+  const { language, t } = useLanguage();
   const inputRef = useRef(null);
+  const translationRequest = useRef(0);
 
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -14,7 +18,43 @@ export default function PrescriptionOcrBox({ onTextChange }) {
   const [scanning, setScanning] = useState(false);
   const [extractedText, setExtractedText] = useState("");
   const [explanation, setExplanation] = useState("");
+  const [sourceText, setSourceText] = useState("");
+  const [sourceExplanation, setSourceExplanation] = useState("");
+  const [sourceTextLanguage, setSourceTextLanguage] = useState("en-IN");
+  const [preservedMedicalValues, setPreservedMedicalValues] = useState([]);
+  const [originalOcrText, setOriginalOcrText] = useState("");
+  const [translationError, setTranslationError] = useState("");
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const requestId = ++translationRequest.current;
+    setTranslationError("");
+    const sourceLanguages = [
+      ...(sourceText ? [sourceTextLanguage] : []),
+      ...(sourceExplanation ? ["en-IN"] : []),
+    ];
+    const sourceLanguage = new Set(sourceLanguages).size > 1
+      ? "auto"
+      : sourceLanguages[0] || "en-IN";
+    if (language === sourceLanguage || (!sourceText && !sourceExplanation)) {
+      setExtractedText(sourceText);
+      setExplanation(sourceExplanation);
+      return;
+    }
+
+    void translateMedicalText([sourceText, sourceExplanation], language, sourceLanguage, preservedMedicalValues)
+      .then(([translatedText, translatedExplanation]) => {
+        if (requestId !== translationRequest.current) return;
+        setExtractedText(translatedText);
+        setExplanation(translatedExplanation);
+      })
+      .catch(() => {
+        if (requestId !== translationRequest.current) return;
+        setExtractedText(sourceText);
+        setExplanation(sourceExplanation);
+        setTranslationError(t("Could not reach the translation service. The original text is shown."));
+      });
+  }, [language, sourceText, sourceExplanation, sourceTextLanguage, preservedMedicalValues, t]);
 
   useEffect(() => {
     return () => {
@@ -117,24 +157,24 @@ export default function PrescriptionOcrBox({ onTextChange }) {
         ].filter(Boolean).join(" — ");
         return `${idx + 1}. ${name}${details ? `: ${details}` : ""}`;
       });
-      parts.push(`Dawaiyon ki Explanation:\n${medLines.join("\n")}`);
+      parts.push(`Medicine details:\n${medLines.join("\n")}`);
     }
 
     if (Array.isArray(data.instructions) && data.instructions.length > 0) {
-      parts.push(`Zaroori Nirdesh:\n${data.instructions.map((x) => `- ${x}`).join("\n")}`);
+      parts.push(`Important instructions:\n${data.instructions.map((x) => `- ${x}`).join("\n")}`);
     } else if (typeof data.instructions === "string" && data.instructions.trim()) {
-      parts.push(`Zaroori Nirdesh: ${data.instructions.trim()}`);
+      parts.push(`Important instructions: ${data.instructions.trim()}`);
     }
 
     if (Array.isArray(data.unclear) && data.unclear.length > 0) {
-      parts.push(`Jaanch zaroor karein:\n${data.unclear.map((item) => `- ${item}`).join("\n")}`);
+      parts.push(`Unclear items — verify against the original:\n${data.unclear.map((item) => `- ${item}`).join("\n")}`);
     }
 
     if (parts.length > 0) {
       return parts.join("\n\n");
     }
 
-    return "Prescription ka data extract ho gaya hai! Ab aap iske base par neeche Ask AI mein koi bhi sawaal poochh sakti hain.";
+    return "Prescription details were extracted. Ask questions about them below.";
   };
 
   const runPrescriptionRead = async (selectedFile) => {
@@ -143,6 +183,9 @@ export default function PrescriptionOcrBox({ onTextChange }) {
     setScanning(true);
     setExtractedText("");
     setExplanation("");
+    setSourceText("");
+    setSourceExplanation("");
+    setOriginalOcrText("");
 
     try {
       const opt = await optimizeImage(selectedFile);
@@ -194,14 +237,32 @@ export default function PrescriptionOcrBox({ onTextChange }) {
       const finalText = rawText || builtLines.join("\n") || "No medicine details could be read clearly. Check the original prescription and try a clearer photo.";
       const finalExplanation = formatExplanation(data, finalText);
 
-      setExtractedText(finalText);
-      setExplanation(finalExplanation);
+      setSourceText(finalText);
+      setSourceExplanation(finalExplanation);
+      setSourceTextLanguage("en-IN");
+      setOriginalOcrText(rawText || finalText);
+      setPreservedMedicalValues(Array.isArray(data?.medicines)
+        ? data.medicines.flatMap((medicine) => typeof medicine === "string"
+          ? [medicine]
+          : [medicine?.name, medicine?.medicine, medicine?.generic_name, medicine?.dose, medicine?.strength, medicine?.dosage]
+            .filter((value) => typeof value === "string" && value.trim()))
+        : []);
       if (typeof onTextChange === "function") {
         onTextChange(finalText);
       }
     } catch (err) {
       console.error(err);
-      setError(err?.message || "Prescription extract karne mein problem aayi. Dubara try karein.");
+      const message = err?.message || "Prescription reading failed. Please try again.";
+      if (language === "hi-IN") {
+        try {
+          const [translated] = await translateMedicalText([message], language);
+          setError(translated);
+        } catch {
+          setError(t("Prescription reading failed. Please try again."));
+        }
+      } else {
+        setError(message);
+      }
     } finally {
       setScanning(false);
     }
@@ -213,7 +274,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
     if (!selected) return;
 
     if (!ACCEPTED_IMAGE_TYPES.includes(selected.type)) {
-      setError("Please JPG, PNG, ya WEBP prescription photo select karein.");
+      setError("Please select a JPG, PNG, or WebP prescription photo.");
       return;
     }
 
@@ -233,7 +294,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("Copy nahi ho paya.");
+      setError("Could not copy the content.");
     }
   };
 
@@ -245,6 +306,11 @@ export default function PrescriptionOcrBox({ onTextChange }) {
     setScanning(false);
     setExtractedText("");
     setExplanation("");
+    setSourceText("");
+    setSourceExplanation("");
+    setSourceTextLanguage("en-IN");
+    setPreservedMedicalValues([]);
+    setOriginalOcrText("");
     setCopied(false);
     if (inputRef.current) inputRef.current.value = "";
     if (typeof onTextChange === "function") {
@@ -252,9 +318,9 @@ export default function PrescriptionOcrBox({ onTextChange }) {
     }
   };
 
-  const combinedContextForAi = explanation
-    ? `${extractedText}\n\nExplanation:\n${explanation}`
-    : extractedText;
+  const combinedContextForAi = sourceExplanation
+    ? `${sourceText}\n\nExplanation:\n${sourceExplanation}`
+    : sourceText;
 
   return (
     <div
@@ -269,18 +335,18 @@ export default function PrescriptionOcrBox({ onTextChange }) {
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 20 }}>One-Page Prescription Upload, Explanation & Q&A</h2>
+        <h2 style={{ margin: 0, fontSize: 20 }}>{t("One-Page Prescription Upload, Explanation & Q&A")}</h2>
         <button
           type="button"
           onClick={handleReset}
           style={{ padding: "6px 12px", cursor: "pointer", borderRadius: 6, border: "1px solid #cbd5e1" }}
         >
-          Reset
+          {t("Reset")}
         </button>
       </div>
 
       <p style={{ marginTop: 6, fontSize: 13, color: "#475569" }}>
-        Apne prescription ki one-page photo upload karo — pehle data extract hoga aur simple explanation milega, phir neeche usi ke base par kuch bhi poochh sakti ho.
+        {t("Upload your prescription photo. We will extract the visible details and explain them; then you can ask questions about this prescription.")}
       </p>
 
       <div style={{ marginTop: 14 }}>
@@ -295,14 +361,14 @@ export default function PrescriptionOcrBox({ onTextChange }) {
 
       {error && (
         <p style={{ color: "#b91c1c", background: "#fef2f2", padding: 10, borderRadius: 8, marginTop: 12 }}>
-          {error}
+          {t(error)}
         </p>
       )}
 
       {scanning && (
         <div style={{ marginTop: 14, padding: 12, background: "#f0fdfa", borderRadius: 8, border: "1px solid #99f6e4" }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>
-            Prescription photo se data extract aur explanation taiyar kiya ja raha hai...
+            {t("Analyzing the prescription photo…")}
           </div>
         </div>
       )}
@@ -317,12 +383,12 @@ export default function PrescriptionOcrBox({ onTextChange }) {
       >
         <div style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 12, background: "#f8fafc" }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Prescription Photo {file ? `(${file.name})` : ""}
+            {t("Prescription preview")} {file ? `(${file.name})` : ""}
           </div>
           {previewUrl ? (
             <img
               src={previewUrl}
-              alt="Prescription preview"
+              alt={t("Prescription preview")}
               style={{ width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, background: "#0f172a" }}
             />
           ) : (
@@ -338,7 +404,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
                 borderRadius: 8,
               }}
             >
-              Abhi koi prescription photo select nahi hui
+              {t("No prescription photo selected")}
             </div>
           )}
 
@@ -358,7 +424,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
                 fontSize: 13,
               }}
             >
-              Re-Extract & Explain
+              {t("Analyze prescription")}
             </button>
           )}
         </div>
@@ -366,7 +432,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
         <div style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 12, background: "#ffffff" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <label htmlFor="prescription-output" style={{ fontSize: 13, fontWeight: 600 }}>
-              Extracted Prescription Data
+              {t("Extracted prescription details")}
             </label>
             <button
               type="button"
@@ -380,7 +446,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
                 fontSize: 12,
               }}
             >
-              {copied ? "Copied!" : "Copy"}
+              {copied ? t("Copied") : t("Copy")}
             </button>
           </div>
 
@@ -390,11 +456,13 @@ export default function PrescriptionOcrBox({ onTextChange }) {
             value={extractedText}
             onChange={(e) => {
               setExtractedText(e.target.value);
+              setSourceText(e.target.value);
+              setSourceTextLanguage(language);
               if (typeof onTextChange === "function") {
                 onTextChange(e.target.value);
               }
             }}
-            placeholder="Photo upload karte hi yahan extracted data dikhega..."
+            placeholder={t("Upload prescription photo")}
             style={{
               width: "100%",
               boxSizing: "border-box",
@@ -406,9 +474,16 @@ export default function PrescriptionOcrBox({ onTextChange }) {
               resize: "vertical",
             }}
           />
+          {language === "hi-IN" && sourceText && (
+            <details>
+              <summary>{t("Original OCR text")}</summary>
+              <pre style={{ whiteSpace: "pre-wrap" }}>{originalOcrText}</pre>
+            </details>
+          )}
         </div>
       </div>
 
+      {translationError && <p role="status">{translationError}</p>}
       {explanation && (
         <div
           style={{
@@ -424,7 +499,7 @@ export default function PrescriptionOcrBox({ onTextChange }) {
           }}
         >
           <div style={{ fontWeight: 700, marginBottom: 6, color: "#0f766e" }}>
-            Prescription Explanation
+            {t("Prescription explanation")}
           </div>
           {explanation}
         </div>

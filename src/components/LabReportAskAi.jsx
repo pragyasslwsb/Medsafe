@@ -1,4 +1,6 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useLanguage } from "../i18n.js";
+import { translateMedicalText } from "../medicalTranslation.js";
 
 const QUICK_QUESTIONS = [
   "Is lab report mein kya hai?",
@@ -162,9 +164,24 @@ function answerLabQuestion(question, text, history = []) {
 }
 
 export default function LabReportAskAi({ reportText = "" }) {
+  const { language, t } = useLanguage();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [translationError, setTranslationError] = useState("");
+  const [visibleQuestions, setVisibleQuestions] = useState(QUICK_QUESTIONS);
+
+  useEffect(() => {
+    let active = true;
+    void translateMedicalText(QUICK_QUESTIONS, language, language === "hi-IN" ? "en-IN" : "hi-IN")
+      .then((questions) => {
+        if (active) setVisibleQuestions(questions);
+      })
+      .catch(() => {
+        if (active) setVisibleQuestions(QUICK_QUESTIONS);
+      });
+    return () => { active = false; };
+  }, [language]);
 
   useEffect(() => {
     const trimmed = String(reportText || "").trim();
@@ -178,9 +195,43 @@ export default function LabReportAskAi({ reportText = "" }) {
         id: "lab-auto-explain",
         role: "ai",
         text: buildLabReportSummary(trimmed),
+        sourceText: buildLabReportSummary(trimmed),
+        sourceLanguage: language === "hi-IN" ? "en-IN" : "hi-IN",
       },
     ]);
   }, [reportText]);
+
+  useEffect(() => {
+    let active = true;
+    const aiMessages = messages
+      .map((message, index) => ({ message, index }))
+      .filter(({ message }) => message.role === "ai" && typeof message.sourceText === "string");
+    if (!aiMessages.length) return undefined;
+
+    void translateMedicalText(
+      aiMessages.map(({ message }) => message.sourceText),
+      language,
+      "auto",
+    ).then((translations) => {
+      if (!active) return;
+      setMessages((current) => {
+        let changed = false;
+        const next = [...current];
+        aiMessages.forEach(({ index }, resultIndex) => {
+          const text = translations[resultIndex];
+          if (next[index]?.text !== text) {
+            next[index] = { ...next[index], text };
+            changed = true;
+          }
+        });
+        return changed ? next : current;
+      });
+      setTranslationError("");
+    }).catch(() => {
+      if (active) setTranslationError(t("Could not reach the translation service. The original text is shown."));
+    });
+    return () => { active = false; };
+  }, [language, messages, t]);
 
   if (!String(reportText || "").trim()) {
     return null;
@@ -211,6 +262,7 @@ export default function LabReportAskAi({ reportText = "" }) {
           question: finalQ,
           reportText,
           history: nextHistory.slice(-12),
+          language,
         }),
       });
 
@@ -223,6 +275,8 @@ export default function LabReportAskAi({ reportText = "" }) {
               id: `la-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               role: "ai",
               text: String(data.answer),
+              sourceText: String(data.answer),
+              sourceLanguage: language,
             },
           ]);
           return;
@@ -241,6 +295,8 @@ export default function LabReportAskAi({ reportText = "" }) {
         id: `la-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: "ai",
         text: localAnswer,
+        sourceText: localAnswer,
+        sourceLanguage: language === "hi-IN" ? "en-IN" : "hi-IN",
       },
     ]);
   };
@@ -256,16 +312,18 @@ export default function LabReportAskAi({ reportText = "" }) {
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 17, color: "#0f172a" }}>Ask AI — Lab Report Guide</h3>
-        <span style={{ fontSize: 12, color: "#0f766e", fontWeight: 600 }}>Lab report Q&A</span>
+        <h3 style={{ margin: 0, fontSize: 17, color: "#0f172a" }}>{t("Ask AI — Lab Report Guide")}</h3>
+        <span style={{ fontSize: 12, color: "#0f766e", fontWeight: 600 }}>{t("Lab report Q&A")}</span>
       </div>
 
       <p style={{ margin: "6px 0 12px", fontSize: 13, color: "#475569" }}>
-        Is lab report ke tests, values, aur numbers ke baare mein jo poochhna ho poochh sakti ho.
+        {t("Ask questions about the tests, values, and numbers in this lab report.")}
       </p>
 
+      {translationError && <p role="status">{translationError}</p>}
+
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-        {QUICK_QUESTIONS.map((q) => (
+        {visibleQuestions.map((q) => (
           <button
             key={q}
             type="button"
@@ -319,7 +377,7 @@ export default function LabReportAskAi({ reportText = "" }) {
             {msg.text}
           </div>
         ))}
-        {loading && <div style={{ fontSize: 12, color: "#64748b" }}>Report check kar raha hai...</div>}
+        {loading && <div style={{ fontSize: 12, color: "#64748b" }}>{t("Checking the report…")}</div>}
       </div>
 
       <form
@@ -333,7 +391,7 @@ export default function LabReportAskAi({ reportText = "" }) {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Lab report ke baare mein poochho — jaise: kaunsi value high/low hai, kya matlab hai..."
+          placeholder={t("Ask a question about this lab report…")}
           style={{
             flex: 1,
             padding: "9px 12px",
@@ -357,7 +415,7 @@ export default function LabReportAskAi({ reportText = "" }) {
             cursor: !loading && question.trim() ? "pointer" : "not-allowed",
           }}
         >
-          Ask AI
+          {t("Ask AI")}
         </button>
       </form>
     </div>

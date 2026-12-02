@@ -1,10 +1,10 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import PrescriptionOcrBox from './components/PrescriptionOcrBox'
 import LabReportAskAi from './components/LabReportAskAi.jsx'
-import { useLanguage } from './i18n.js'
+import { translate, useLanguage } from './i18n.js'
+import { translateMedicalText } from './medicalTranslation.js'
 import './LabReport.css'
 
-const supportedLanguages = ['en-IN', 'hi-IN', 'bn-IN', 'mr-IN', 'ta-IN', 'te-IN', 'gu-IN', 'pa-IN']
 const maxReportFileBytes = 7 * 1024 * 1024
 const supportedReportImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
@@ -80,15 +80,6 @@ const demoReport = {
 
 const statusOrder = { low: 0, high: 1, normal: 2, unknown: 3 }
 
-function getSavedReportLanguage() {
-  try {
-    const saved = window.localStorage.getItem('medsafe-lab-language')
-    return supportedLanguages.includes(saved) ? saved : 'hi-IN'
-  } catch {
-    return 'hi-IN'
-  }
-}
-
 function isValidReport(value) {
   return value
     && Array.isArray(value.tests)
@@ -112,6 +103,26 @@ function isValidReport(value) {
     && Array.isArray(value.unclear)
     && value.unclear.length <= 100
     && value.unclear.every((item) => typeof item === 'string')
+}
+
+function getMedicalDataTokens(value) {
+  return String(value || '').match(
+    /\d+(?:[.,]\d+)*(?:\s*(?:mg\/dL|g\/dL|mmol\/L|mmHg|mg|mcg|μg|µg|ml|mL|g|IU|%))?/gi,
+  ) || []
+}
+
+function preservesMedicalData(source, translated, medicineNames = []) {
+  const expectedTokens = getMedicalDataTokens(source)
+    .map((token) => token.toLocaleLowerCase())
+    .sort()
+  const translatedTokens = getMedicalDataTokens(translated)
+    .map((token) => token.toLocaleLowerCase())
+    .sort()
+  if (expectedTokens.length !== translatedTokens.length
+    || expectedTokens.some((token, index) => token !== translatedTokens[index])) {
+    return false
+  }
+  return medicineNames.every((name) => !source.includes(name) || translated.includes(name))
 }
 
 async function fileToBase64(file) {
@@ -181,19 +192,19 @@ function localizeOcrReport(report, language) {
     let meaning
     if (test.status === 'low') {
       meaning = isHindi
-        ? `${result} report ki printed range (${test.reference_range}) se neeche hai.`
+        ? `${result} इस रिपोर्ट में छपी संदर्भ सीमा (${test.reference_range}) से कम है।`
         : `${result} is below the reference range printed on this report (${test.reference_range}).`
     } else if (test.status === 'high') {
       meaning = isHindi
-        ? `${result} report ki printed range (${test.reference_range}) se upar hai.`
+        ? `${result} इस रिपोर्ट में छपी संदर्भ सीमा (${test.reference_range}) से अधिक है।`
         : `${result} is above the reference range printed on this report (${test.reference_range}).`
     } else if (test.status === 'normal') {
       meaning = isHindi
-        ? `${result} report ki printed range (${test.reference_range}) ke andar hai.`
+        ? `${result} इस रिपोर्ट में छपी संदर्भ सीमा (${test.reference_range}) के भीतर है।`
         : `${result} is within the reference range printed on this report (${test.reference_range}).`
     } else {
       meaning = isHindi
-        ? 'Saaf printed reference range nahi mili, isliye high/low classify nahi kiya gaya.'
+        ? 'रिपोर्ट में स्पष्ट संदर्भ सीमा नहीं मिली, इसलिए इसे उच्च या निम्न नहीं बताया गया।'
         : 'No clear printed reference range was found, so this result was not classified as high or low.'
     }
     return { ...test, meaning }
@@ -205,11 +216,11 @@ function localizeOcrReport(report, language) {
   }
   const summary = isHindi
     ? [
-      `Report se ${tests.length} test result padhe gaye.`,
-      counts.lowHigh ? `${counts.lowHigh} result printed range se bahar hain.` : '',
-      counts.normal ? `${counts.normal} result printed range ke andar hain.` : '',
-      counts.unknown ? `${counts.unknown} result ki range saaf nahi mili.` : '',
-      'Yeh sirf report ki printed range se tulna hai, diagnosis nahi. Har value original report se milayein aur doctor se discuss karein.',
+      `रिपोर्ट से ${tests.length} जाँच के नतीजे पढ़े गए।`,
+      counts.lowHigh ? `${counts.lowHigh} नतीजे छपी हुई सीमा से बाहर हैं।` : '',
+      counts.normal ? `${counts.normal} नतीजे छपी हुई सीमा के भीतर हैं।` : '',
+      counts.unknown ? `${counts.unknown} नतीजों की सीमा स्पष्ट नहीं मिली।` : '',
+      'यह केवल रिपोर्ट में छपी सीमा से तुलना है, निदान नहीं। हर मान को मूल रिपोर्ट से मिलाएँ और डॉक्टर से चर्चा करें।',
     ].filter(Boolean).join(' ')
     : [
       `${tests.length} result(s) were transcribed from this report.`,
@@ -281,8 +292,8 @@ function LabTrendChart({ points, label }) {
 }
 
 function LabReport() {
-  const { language: uiLanguage, t } = useLanguage()
-  const [reportLanguage, setReportLanguage] = useState(getSavedReportLanguage)
+  const { language: uiLanguage, setLanguage, t } = useLanguage()
+  const reportLanguage = uiLanguage
   const [report, setReport] = useState(null)
   const [sourceReport, setSourceReport] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -311,6 +322,40 @@ function LabReport() {
   const [comparisonError, setComparisonError] = useState('')
   const [trendKey, setTrendKey] = useState('')
   const [summarySelection, setSummarySelection] = useState([])
+  const [localizedFeedback, setLocalizedFeedback] = useState({})
+
+  useEffect(() => {
+    let active = true
+    const messages = [...new Set([
+      typeof error === 'string' ? error : error?.message,
+      translationError,
+      authError,
+      historyError,
+      historyMessage,
+      comparisonError,
+    ].filter(Boolean))]
+    const untranslated = messages.filter((message) => translate(message, uiLanguage) === message)
+    if (!untranslated.length || uiLanguage === 'en-IN') {
+      setLocalizedFeedback({})
+      return () => { active = false }
+    }
+
+    void translateMedicalText(untranslated, uiLanguage).then((translations) => {
+      if (!active) return
+      setLocalizedFeedback(Object.fromEntries(untranslated.map((message, index) => (
+        [message, translations[index]]
+      ))))
+    }).catch(() => {
+      if (active) setLocalizedFeedback({})
+    })
+    return () => { active = false }
+  }, [uiLanguage, error, translationError, authError, historyError, historyMessage, comparisonError])
+
+  const feedbackText = (message) => localizedFeedback[message] || t(message)
+
+  useEffect(() => {
+    if (sourceReport) void applyLanguageToReport(sourceReport, reportLanguage)
+  }, [sourceReport, reportLanguage])
 
   const orderedTests = useMemo(() => (
     report
@@ -497,7 +542,6 @@ function LabReport() {
         setReport(savedReport)
         setError('')
         setHistoryMessage('')
-        await applyLanguageToReport(savedReport, reportLanguage)
     } catch (openError) {
         setHistoryError(openError.name === 'TypeError'
           ? 'Could not reach the report history service.'
@@ -611,6 +655,20 @@ function LabReport() {
     ) {
       throw new Error('The translation was incomplete. The original English explanation is shown.')
     }
+    if (
+      !preservesMedicalData(baseReport.summary, result.summary, baseReport.tests.map((test) => test.name))
+      || baseReport.tests.some((test, index) => (
+        !preservesMedicalData(test.meaning, result.meanings[index], [test.name])
+      ))
+      || baseReport.questions_for_doctor.some((question, index) => (
+        !preservesMedicalData(question, result.questions_for_doctor[index], baseReport.tests.map((test) => test.name))
+      ))
+      || baseReport.unclear.some((item, index) => (
+        !preservesMedicalData(item, result.unclear[index], baseReport.tests.map((test) => test.name))
+      ))
+    ) {
+      throw new Error('The translation could not preserve report values or test names. The original English explanation is shown.')
+    }
 
     return {
       ...baseReport,
@@ -625,9 +683,29 @@ function LabReport() {
     const requestId = ++translationRequest.current
     setTranslationError('')
     if (baseReport.source === 'ocr-space') {
-      setReport(localizeOcrReport(baseReport, targetLanguage))
-      setTranslationError('OCR.Space report text is not sent to Gemini for translation; explanations are generated from the printed ranges.')
-      setTranslationLoading(false)
+      const localized = localizeOcrReport(baseReport, targetLanguage)
+      if (targetLanguage !== 'hi-IN' || !baseReport.unclear.length) {
+        setReport(localized)
+        setTranslationError('')
+        setTranslationLoading(false)
+        return
+      }
+
+      setTranslationLoading(true)
+      try {
+        const unclear = await translateMedicalText(baseReport.unclear, targetLanguage)
+        if (requestId === translationRequest.current) {
+          setReport({ ...localized, unclear })
+          setTranslationError('')
+        }
+      } catch {
+        if (requestId === translationRequest.current) {
+          setReport(localized)
+          setTranslationError('Could not reach the translation service. The original text is shown.')
+        }
+      } finally {
+        if (requestId === translationRequest.current) setTranslationLoading(false)
+      }
       return
     }
     if (targetLanguage === 'en-IN') {
@@ -653,14 +731,7 @@ function LabReport() {
   }
 
   function handleReportLanguageChange(event) {
-    const nextLanguage = event.target.value
-    setReportLanguage(nextLanguage)
-    try {
-      window.localStorage.setItem('medsafe-lab-language', nextLanguage)
-    } catch {
-      setTranslationError('This browser could not save your language preference.')
-    }
-    if (sourceReport) void applyLanguageToReport(sourceReport, nextLanguage)
+    setLanguage(event.target.value)
   }
 
   function loadDemoReport() {
@@ -670,7 +741,6 @@ function LabReport() {
     setCurrentSavedId('')
     setHistoryMessage('')
     setError('')
-    void applyLanguageToReport(demoReport, reportLanguage)
   }
 
   async function handleUpload(event) {
@@ -731,7 +801,6 @@ function LabReport() {
       }
       setSourceReport(extractedReport)
       setReport(extractedReport)
-      await applyLanguageToReport(extractedReport, reportLanguage)
     } catch (uploadError) {
       setError(uploadError.name === 'TypeError'
         ? 'Could not reach the report reader. Check your connection or try the demo report.'
@@ -777,14 +846,15 @@ function LabReport() {
       : unknownCount
         ? t('Some values need a range check')
         : t('All values are in range')
-  const labReportQuestionContext = report
+  const questionSource = sourceReport || report
+  const labReportQuestionContext = questionSource
     ? [
-      `Summary: ${report.summary}`,
-      ...report.tests.map((test) => (
+      `Summary: ${questionSource.summary}`,
+      ...questionSource.tests.map((test) => (
         `${test.name}: ${test.value || 'not readable'} ${test.unit}; printed range: ${test.reference_range || 'not shown'}; status: ${statusLabel(test.status)}; explanation: ${test.meaning || 'not available'}`
       )),
-      ...report.questions_for_doctor.map((question) => `Question for doctor: ${question}`),
-      ...report.unclear.map((item) => `Needs checking: ${item}`),
+      ...questionSource.questions_for_doctor.map((question) => `Question for doctor: ${question}`),
+      ...questionSource.unclear.map((item) => `Needs checking: ${item}`),
     ].join('\n').slice(0, 50000)
     : ''
 
@@ -809,12 +879,6 @@ function LabReport() {
             <select value={reportLanguage} onChange={handleReportLanguageChange} disabled={loading || translationLoading}>
               <option value="en-IN">{t('English')}</option>
               <option value="hi-IN">{t('Hindi')}</option>
-              <option value="bn-IN">{t('Bengali')}</option>
-              <option value="mr-IN">{t('Marathi')}</option>
-              <option value="ta-IN">{t('Tamil')}</option>
-              <option value="te-IN">{t('Telugu')}</option>
-              <option value="gu-IN">{t('Gujarati')}</option>
-              <option value="pa-IN">{t('Punjabi')}</option>
             </select>
           </label>
         </div>
@@ -870,8 +934,8 @@ function LabReport() {
               <h3>{t('Saved laboratory reports')}</h3>
               {historyLoading && <span>{t('Updating…')}</span>}
             </div>
-            {historyError && <p className="lab-error" role="alert">{t(historyError)}</p>}
-            {historyMessage && <p className="lab-history-message" role="status">{t(historyMessage)}</p>}
+            {historyError && <p className="lab-error" role="alert">{feedbackText(historyError)}</p>}
+            {historyMessage && <p className="lab-history-message" role="status">{feedbackText(historyMessage)}</p>}
             {!historyLoading && history.length === 0 ? (
               <p className="lab-history-empty">{t('No reports are saved yet. Upload and review a report, then choose “Save to my history.” Demo results are never saved.')}</p>
             ) : (
@@ -928,7 +992,7 @@ function LabReport() {
                     </button>
                   </div>
                   <p className="lab-trend-disclaimer">{t('Only identical test names with the same unit are compared. If printed methods differ, that test is excluded. Changes are informational, not a diagnosis or a judgment about whether a result is better or worse.')}</p>
-                  {comparisonError && <p className="lab-error" role="alert">{t(comparisonError)}</p>}
+                  {comparisonError && <p className="lab-error" role="alert">{feedbackText(comparisonError)}</p>}
                   {comparison && (
                     <div className="lab-comparison-results">
                       {comparison.comparisons.length === 0
@@ -998,8 +1062,8 @@ function LabReport() {
 
       {loading && <div className="lab-loading" role="status"><span className="lab-spinner" /> {t('Reading the report carefully…')}</div>}
       {translationLoading && <div className="lab-loading" role="status"><span className="lab-spinner" /> {t('Translating explanations…')}</div>}
-      {translationError && <p className="lab-translation-note" role="status">{t(translationError)} {t('Medical test names, values, units, ranges, and classifications remain unchanged.')}</p>}
-      {error && <p className="lab-error" role="alert">{typeof error === 'string' ? t(error) : t(error.message, error.values)}</p>}
+      {translationError && <p className="lab-translation-note" role="status">{feedbackText(translationError)} {t('Medical test names, values, units, ranges, and classifications remain unchanged.')}</p>}
+      {error && <p className="lab-error" role="alert">{typeof error === 'string' ? feedbackText(error) : t(error.message, error.values)}</p>}
 
       {!report && !loading && (
         <div className="lab-empty-state">

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react'
+﻿import React, { useEffect, useState } from 'react'
 import { useLanguage } from '../i18n.js'
+import { translateMedicalText } from '../medicalTranslation.js'
 import './MedicineCompare.css'
 
 const MAX_UPLOAD_BYTES = 7 * 1024 * 1024
@@ -93,14 +94,74 @@ function fileToOptimizedBase64(file) {
 }
 
 export default function MedicineCompare() {
-  const { t } = useLanguage()
+  const { language, t } = useLanguage()
   const [imageA, setImageA] = useState(null)
   const [imageB, setImageB] = useState(null)
   const [previewA, setPreviewA] = useState('')
   const [previewB, setPreviewB] = useState('')
+  const [sourceComparison, setSourceComparison] = useState(null)
   const [comparison, setComparison] = useState(null)
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
+  const [translationError, setTranslationError] = useState('')
+  const [askMessages, setAskMessages] = useState([])
+  const [askQuestion, setAskQuestion] = useState('')
+  const [askLoading, setAskLoading] = useState(false)
+  const [askError, setAskError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    if (!sourceComparison) {
+      setComparison(null)
+      return () => { active = false }
+    }
+
+    const descriptiveFields = ['typicalUses', 'labelDirections', 'sideEffects', 'warnings']
+    const sourceValues = [
+      ...sourceComparison.medicines.flatMap((medicine) => descriptiveFields.map((field) => medicine[field])),
+      sourceComparison.comparison.keyDifferences,
+      sourceComparison.comparison.ingredientOverlap,
+    ]
+    const preservedMedicineValues = sourceComparison.medicines.flatMap((medicine) => [
+      medicine.name,
+      medicine.activeIngredients,
+      medicine.strength,
+      medicine.dosageForm,
+    ].filter((value) => typeof value === 'string' && value.trim()))
+
+    if (language === 'en-IN') {
+      setComparison(sourceComparison)
+      setTranslationError('')
+    } else {
+      void translateMedicalText(sourceValues, language, 'en-IN', preservedMedicineValues).then((translations) => {
+        if (!active) return
+        let index = 0
+        const medicines = sourceComparison.medicines.map((medicine) => {
+          const translatedFields = Object.fromEntries(descriptiveFields.map((field) => (
+            [field, translations[index++]]
+          )))
+          return { ...medicine, ...translatedFields }
+        })
+        setComparison({
+          ...sourceComparison,
+          medicines,
+          comparison: {
+            keyDifferences: translations[index++],
+            ingredientOverlap: translations[index],
+          },
+        })
+        setTranslationError('')
+      }).catch(() => {
+        if (!active) return
+        setComparison(sourceComparison)
+        setTranslationError(t('Could not reach the translation service. The original text is shown.'))
+      })
+    }
+
+    return () => {
+      active = false
+    }
+  }, [sourceComparison, language, t])
 
   useEffect(() => {
     if (!previewA) return undefined
@@ -113,7 +174,11 @@ export default function MedicineCompare() {
   }, [previewB])
 
   const handlePhotoChange = (slot, file) => {
+    setSourceComparison(null)
     setComparison(null)
+    setAskMessages([])
+    setAskQuestion('')
+    setAskError('')
     setNotice('')
     if (slot === 'A') {
       setImageA(null)
@@ -150,7 +215,11 @@ export default function MedicineCompare() {
     }
 
     setNotice('')
+    setSourceComparison(null)
     setComparison(null)
+    setAskMessages([])
+    setAskQuestion('')
+    setAskError('')
     setLoading(true)
     try {
       const [photo1, photo2] = await Promise.all([
@@ -165,6 +234,7 @@ export default function MedicineCompare() {
           mediaType1: photo1.mediaType,
           image2: photo2.base64,
           mediaType2: photo2.mediaType,
+          language: 'en-IN',
         }),
       })
       const data = await response.json().catch(() => null)
@@ -177,26 +247,83 @@ export default function MedicineCompare() {
       if (!isValidComparison(data)) {
         throw new Error('The comparison returned incomplete details. Please try again.')
       }
-      setComparison(data)
+      setSourceComparison(data)
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'The comparison could not be completed. Please try again.')
+      const message = error instanceof Error ? error.message : 'The comparison could not be completed. Please try again.'
+      if (language === 'hi-IN') {
+        try {
+          const [translated] = await translateMedicalText([message], language, 'en-IN', sourceComparison?.medicines.flatMap((medicine) => [
+            medicine.name,
+            medicine.activeIngredients,
+            medicine.strength,
+            medicine.dosageForm,
+          ]) || [])
+          setNotice(translated)
+        } catch {
+          setNotice(t('The comparison could not be completed. Please try again.'))
+        }
+      } else {
+        setNotice(message)
+      }
     } finally {
       setLoading(false)
     }
   }
 
+  const handleAskQuestion = async (event) => {
+    event.preventDefault()
+    const question = askQuestion.trim()
+    if (!question || !sourceComparison || askLoading) return
+
+    setAskError('')
+    setAskMessages((previous) => [...previous, { role: 'user', text: question }])
+    setAskQuestion('')
+    setAskLoading(true)
+
+    try {
+      const response = await fetch('/api/medicine-compare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'ask',
+          medicines: sourceComparison.medicines,
+          comparison: sourceComparison.comparison,
+          question,
+          history: askMessages.map(({ role, text }) => ({ role, text })),
+          language,
+        }),
+      })
+
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(data?.error || 'The medicine assistant could not answer. Please try again.')
+      }
+      if (typeof data?.answer !== 'string' || !data.answer.trim()) {
+        throw new Error('The medicine assistant returned an empty answer. Please try again.')
+      }
+
+      setAskMessages((previous) => [
+        ...previous,
+        { role: 'assistant', text: data.answer.trim() },
+      ])
+    } catch (error) {
+      setAskError(error instanceof Error ? error.message : 'Could not reach the medicine assistant. Please try again.')
+    } finally {
+      setAskLoading(false)
+    }
+  }
   return (
     <section className="panel compare-panel" aria-label={t('Medicine Photo Compare')}>
       <div className="panel-header">
         <span className="eyebrow">{t('MEDICINE PHOTO COMPARE')}</span>
         <h2>{t('Compare Two Medicine Photos')}</h2>
-        <p className="muted">Upload clear photos of both packages. Only information visible on the labels is compared.</p>
+        <p className="muted">{t('Upload clear photos of both packages. Only information visible on the labels is compared.')}</p>
       </div>
 
       <div className="card compare-controls">
         <div className="compare-selectors">
           <div className="field">
-            <label htmlFor="photo-compare-1"><span>Medicine 1 package photo</span></label>
+            <label htmlFor="photo-compare-1"><span>{t('Medicine 1 package photo')}</span></label>
             <input
               id="photo-compare-1"
               type="file"
@@ -208,11 +335,11 @@ export default function MedicineCompare() {
                 handlePhotoChange('A', file)
               }}
             />
-            {previewA && <img src={previewA} alt={`Preview of ${imageA?.name || 'medicine 1 package'}`} />}
+            {previewA && <img src={previewA} alt={t('Preview of {medicine}', { medicine: imageA?.name || t('Medicine 1 package photo') })} />}
           </div>
 
           <div className="field">
-            <label htmlFor="photo-compare-2"><span>Medicine 2 package photo</span></label>
+            <label htmlFor="photo-compare-2"><span>{t('Medicine 2 package photo')}</span></label>
             <input
               id="photo-compare-2"
               type="file"
@@ -224,11 +351,12 @@ export default function MedicineCompare() {
                 handlePhotoChange('B', file)
               }}
             />
-            {previewB && <img src={previewB} alt={`Preview of ${imageB?.name || 'medicine 2 package'}`} />}
+            {previewB && <img src={previewB} alt={t('Preview of {medicine}', { medicine: imageB?.name || t('Medicine 2 package photo') })} />}
           </div>
         </div>
 
-        {notice && <div className="alert-banner" role="alert">{notice}</div>}
+        {notice && <div className="alert-banner" role="alert">{t(notice)}</div>}
+        {translationError && <div className="alert-banner" role="status">{translationError}</div>}
 
         <div className="compare-actions">
           <button
@@ -237,64 +365,105 @@ export default function MedicineCompare() {
             disabled={loading || !imageA || !imageB}
             onClick={() => void runComparison()}
           >
-            {loading ? 'Comparing medicines…' : 'Compare Medicines'}
+            {loading ? t('Comparing medicinesâ€¦') : t('Compare Medicines')}
           </button>
           {loading && (
             <span className="compare-loading" role="status" aria-live="polite">
-              Reading both package labels. Blurry or unreadable text will be marked clearly.
+              {t('Reading both package labels. Blurry or unreadable text will be marked clearly.')}
             </span>
           )}
         </div>
       </div>
 
       {comparison && (
-        <section className="medicine-comparison" aria-label="Medicine comparison results">
+        <section className="medicine-comparison" aria-label={t('Medicine comparison results')}>
           <div className="compare-warning" role="note">
-            This comparison is based only on visible package-label information and may contain reading errors.
-            It is not medical advice and does not recommend which medicine to take. Verify unclear details with
-            a pharmacist or healthcare professional.
+            {t('This comparison is based only on visible package-label information and may contain reading errors. It is not medical advice and does not recommend which medicine to take. Verify unclear details with a pharmacist or healthcare professional.')}
           </div>
 
           <div className="compare-table-wrap card">
             <table className="compare-table">
-              <caption className="compare-sr-only">Comparison of visible information on the two medicine package labels</caption>
+              <caption className="compare-sr-only">{t('Comparison of visible information on the two medicine package labels')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Label information</th>
-                  <th scope="col">Medicine 1: {comparison.medicines[0].name}</th>
-                  <th scope="col">Medicine 2: {comparison.medicines[1].name}</th>
+                  <th scope="col">{t('Label information')}</th>
+                  <th scope="col">{t('Medicine 1: {name}', { name: comparison.medicines[0].name })}</th>
+                  <th scope="col">{t('Medicine 2: {name}', { name: comparison.medicines[1].name })}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>Label readability</td>
-                  <td>{comparison.medicines[0].labelStatus.replace('_', ' ')}</td>
-                  <td>{comparison.medicines[1].labelStatus.replace('_', ' ')}</td>
+                  <td>{t('Label readability')}</td>
+                  <td>{t(comparison.medicines[0].labelStatus.replace('_', ' '))}</td>
+                  <td>{t(comparison.medicines[1].labelStatus.replace('_', ' '))}</td>
                 </tr>
                 {MEDICINE_FIELDS.map(([field, label]) => (
                   <tr key={field}>
-                    <td>{label}</td>
+                    <td>{t(label)}</td>
                     <td>{comparison.medicines[0][field]}</td>
                     <td>{comparison.medicines[1][field]}</td>
                   </tr>
                 ))}
                 <tr>
-                  <td>Key differences</td>
-                  <td className="comparison-summary-cell" colSpan="2" data-label="Comparison">
+                  <td>{t('Key differences')}</td>
+                  <td className="comparison-summary-cell" colSpan="2" data-label={t('Comparison')}>
                     {comparison.comparison.keyDifferences}
                   </td>
                 </tr>
                 <tr>
-                  <td>Possible ingredient overlap</td>
-                  <td className="comparison-summary-cell" colSpan="2" data-label="Comparison">
+                  <td>{t('Possible ingredient overlap')}</td>
+                  <td className="comparison-summary-cell" colSpan="2" data-label={t('Comparison')}>
                     {comparison.comparison.ingredientOverlap}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
+          {sourceComparison && (
+            <div className="compare-ask">
+              <h3>{t('Ask MedSafe AI')}</h3>
+              <p>{t('Ask questions about the two medicines shown above. MedSafe already has the extracted label details.')}</p>
+
+              <div className="compare-chat" aria-live="polite">
+                {askMessages.map((message, index) => (
+                  <div
+                    className={`compare-chat-message ${message.role}`}
+                    key={`${message.role}-${index}`}
+                  >
+                    <strong>{message.role === 'user' ? t('You') : 'MedSafe AI'}</strong>
+                    <p>{message.text}</p>
+                  </div>
+                ))}
+                {askLoading && (
+                  <div className="compare-chat-message assistant" role="status">
+                    <strong>MedSafe AI</strong>
+                    <p>{t('Thinking...')}</p>
+                  </div>
+                )}
+              </div>
+
+              {askError && <div className="alert-banner" role="alert">{t(askError)}</div>}
+
+              <form className="compare-question-form" onSubmit={handleAskQuestion}>
+                <input
+                  type="text"
+                  value={askQuestion}
+                  onChange={(event) => setAskQuestion(event.target.value)}
+                  maxLength={1000}
+                  placeholder={t('Ask a question about these medicines...')}
+                  aria-label={t('Ask a question about these medicines')}
+                  disabled={askLoading}
+                />
+                <button type="submit" disabled={askLoading || !askQuestion.trim()}>
+                  {askLoading ? t('Thinking...') : t('Send')}
+                </button>
+              </form>
+            </div>
+          )}
         </section>
       )}
     </section>
   )
 }
+
+

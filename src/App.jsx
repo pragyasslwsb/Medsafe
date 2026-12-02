@@ -1,6 +1,7 @@
 ﻿import PrescriptionOcrBox from './components/PrescriptionOcrBox'
 import MedCabinet from './components/MedCabinet.jsx'
-import { useLanguage } from './i18n.js'
+import { translate, useLanguage } from './i18n.js'
+import { translateMedicalText } from './medicalTranslation.js'
 import MedicineCompare from './components/MedicineCompare.jsx'
 import EmergencyCard from './components/EmergencyCard.jsx'
 import Reminders from './components/RemindersNew.jsx'
@@ -182,6 +183,11 @@ function App() {
     return Array.isArray(saved) ? saved : []
   })
   const [unclear, setUnclear] = useState([])
+  const [prescriptionTranslations, setPrescriptionTranslations] = useState({})
+  const [prescriptionFieldLanguages, setPrescriptionFieldLanguages] = useState({})
+  const [translatedUnclear, setTranslatedUnclear] = useState([])
+  const [prescriptionTranslationError, setPrescriptionTranslationError] = useState('')
+  const translationRequestRef = useRef(0)
   const [taken, setTaken] = useState(() => {
     const saved = readStorage(TAKEN_STORAGE_KEY, {})
     return saved && typeof saved === 'object' ? saved : {}
@@ -217,9 +223,49 @@ function App() {
   const [interactionCheck, setInteractionCheck] = useState(null)
   const [interactionLoading, setInteractionLoading] = useState(false)
   const [interactionError, setInteractionError] = useState('')
+  const [translatedInteractionExcerpts, setTranslatedInteractionExcerpts] = useState([])
+  const [localizedFeedback, setLocalizedFeedback] = useState({})
   const recognitionRef = useRef(null)
   const voiceRequestRef = useRef(0)
   const speechRequestRef = useRef(0)
+
+  useEffect(() => {
+    let active = true
+    const messages = [...new Set([error, interactionError, speechMessage].filter(Boolean))]
+    const untranslated = messages.filter((message) => translate(message, language) === message)
+    if (!untranslated.length || language === 'en-IN') {
+      setLocalizedFeedback({})
+      return () => { active = false }
+    }
+
+    void translateMedicalText(untranslated, language).then((translations) => {
+      if (!active) return
+      setLocalizedFeedback(Object.fromEntries(untranslated.map((message, index) => (
+        [message, translations[index]]
+      ))))
+    }).catch(() => {
+      if (active) setLocalizedFeedback({})
+    })
+    return () => { active = false }
+  }, [error, interactionError, speechMessage, language])
+
+  const feedbackText = (message) => localizedFeedback[message] || t(message)
+
+  useEffect(() => {
+    let active = true
+    const excerpts = interactionCheck?.mentions?.map((mention) => mention.excerpt) || []
+    if (language === 'en-IN' || !excerpts.length) {
+      setTranslatedInteractionExcerpts([])
+      return () => { active = false }
+    }
+
+    void translateMedicalText(excerpts, language).then((translations) => {
+      if (active) setTranslatedInteractionExcerpts(translations)
+    }).catch(() => {
+      if (active) setTranslatedInteractionExcerpts([])
+    })
+    return () => { active = false }
+  }, [interactionCheck, language])
 
   useEffect(() => {
     if (!previewUrl) return undefined
@@ -265,6 +311,58 @@ function App() {
     condition === 'Diabetes' || condition === 'High BP',
   ) && containsNsaid(medicines.filter((medicine) => medicine.verified))
 
+  useEffect(() => {
+    const requestId = ++translationRequestRef.current
+    setPrescriptionTranslationError('')
+    if (language !== 'hi-IN') {
+      setPrescriptionTranslations({})
+      setTranslatedUnclear(unclear)
+      return
+    }
+
+    const fields = ['frequency', 'timing', 'duration', 'instructions', 'hindi']
+    const sourceValues = medicines.flatMap((medicine) => fields.map((field) => (
+      typeof medicine[field] === 'string' ? medicine[field] : ''
+    )))
+    const textValues = [...sourceValues, ...unclear]
+    const hasHindiSource = medicines.some((medicine) => fields.some((field) => (
+      Boolean(medicine[field])
+      && (field === 'hindi' || prescriptionFieldLanguages[medicine.id]?.[field] === 'hi-IN')
+    )))
+    if (language === 'en-IN' && !hasHindiSource) {
+      setPrescriptionTranslations({})
+      setTranslatedUnclear(unclear)
+      return
+    }
+    if (!textValues.some(Boolean)) {
+      setPrescriptionTranslations({})
+      setTranslatedUnclear(unclear)
+      return
+    }
+
+    const preservedMedicineValues = medicines.flatMap((medicine) => [
+      medicine.name,
+      medicine.generic_name,
+      medicine.dose,
+    ].filter((value) => typeof value === 'string' && value.trim()))
+    void translateMedicalText(textValues, language, 'auto', preservedMedicineValues).then((translations) => {
+      if (requestId !== translationRequestRef.current) return
+      const byMedicine = {}
+      medicines.forEach((medicine, index) => {
+        byMedicine[medicine.id] = Object.fromEntries(fields.map((field, fieldIndex) => (
+          [field, translations[index * fields.length + fieldIndex]]
+        )))
+      })
+      setPrescriptionTranslations(byMedicine)
+      setTranslatedUnclear(translations.slice(sourceValues.length))
+    }).catch((translationFailure) => {
+      if (requestId !== translationRequestRef.current) return
+      setPrescriptionTranslations({})
+      setTranslatedUnclear(unclear)
+      setPrescriptionTranslationError(translationFailure.message)
+    })
+  }, [language, medicines, unclear, prescriptionFieldLanguages])
+
   function loadDemo() {
     setError('')
     setSelectedImage(null)
@@ -275,6 +373,7 @@ function App() {
     setInteractionError('')
     setEditingMedicineIds([])
     setUnclear(demoPrescription.unclear)
+    setPrescriptionFieldLanguages({})
     setMedicines(asMedicines(demoPrescription.medicines))
   }
 
@@ -367,12 +466,23 @@ function App() {
         : result.medicines.length
           ? []
           : ['No readable medicine details were identified in this image.'])
+      setPrescriptionFieldLanguages({})
       setMedicines(asMedicines(result.medicines))
       setEditingMedicineIds([])
       setInteractionCheck(null)
       setInteractionError('')
     } catch (uploadError) {
-      setError(uploadError.message || 'Could not read the prescription. Please try again or use the demo.')
+      const message = uploadError.message || 'Could not read the prescription. Please try again or use the demo.'
+      if (language === 'hi-IN') {
+        try {
+          const [translated] = await translateMedicalText([message], language)
+          setError(translated)
+        } catch {
+          setError(t('Could not read the prescription. Please try again or use the demo.'))
+        }
+      } else {
+        setError(message)
+      }
     } finally {
       setLoading(false)
     }
@@ -390,6 +500,12 @@ function App() {
         : uncertainFields
       return { ...medicine, [field]: value, uncertain_fields: nextUncertainFields, verified: false }
     }))
+    if (['frequency', 'timing', 'duration', 'instructions', 'hindi'].includes(field)) {
+      setPrescriptionFieldLanguages((current) => ({
+        ...current,
+        [id]: { ...current[id], [field]: language },
+      }))
+    }
     if (['name', 'dose'].includes(field) && value.trim()) {
       setMedicineValidationErrors((current) => {
         const next = { ...current }
@@ -690,13 +806,13 @@ function App() {
 
   function shareOnWhatsApp() {
     const schedule = medicines.map((medicine) => {
-      const times = getScheduleSlots(medicine).map((slot) => slotLabels[slot]).join(', ')
-      return `${medicine.name || 'Medicine name needs verification'}: ${medicine.dose || 'Dose needs verification'}, ${medicine.frequency || 'Frequency needs verification'}, ${medicine.duration || 'Duration needs verification'}, ${medicine.instructions || medicine.timing || 'Instructions need verification'}${times ? ` (${times})` : ''}`
+      const times = getScheduleSlots(medicine).map((slot) => t(slotLabels[slot])).join(', ')
+      return `${medicine.name || t('Medicine name needs verification')}: ${medicine.dose || t('Dose needs verification')}, ${medicine.frequency || t('Frequency needs verification')}, ${medicine.duration || t('Duration needs verification')}, ${medicine.instructions || medicine.timing || t('Instructions need verification')}${times ? ` (${times})` : ''}`
     }).join('\n')
     const warningText = warnings.length
-      ? `\n\nInteraction checks to discuss with a clinician:\n${warnings.map((warning) => `- ${warning.warning}`).join('\n')}`
+      ? `\n\n${t('Interaction checks to discuss with a clinician:')}\n${warnings.map((warning) => `- ${t(warning.warning)}`).join('\n')}`
       : ''
-    const message = `MedSafe medicine list (please verify with a doctor or pharmacist):\n${schedule}${warningText}`
+    const message = `${t('MedSafe medicine list (please verify with a doctor or pharmacist):')}\n${schedule}${warningText}`
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -705,7 +821,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="MedSafe home">
+        <a className="brand" href="#" aria-label={t('MedSafe home')}>
           <span className="brand-icon" aria-hidden="true">✚</span>
           <span>Med<span>Safe</span></span>
         </a>
@@ -713,8 +829,8 @@ function App() {
               <button
           type="button"
           className="button button-secondary lang-toggle-btn"
-          onClick={() => setLanguage(language === 'hi-IN' ? 'en-US' : 'hi-IN')}
-          aria-label="Toggle language between Hindi and English"
+          onClick={() => setLanguage(language === 'hi-IN' ? 'en-IN' : 'hi-IN')}
+          aria-label={t('Toggle language between Hindi and English')}
         >
           {language === 'hi-IN' ? 'English' : 'Hindi'}
         </button>
@@ -817,7 +933,7 @@ function App() {
           )}
           <div className="privacy-note"><span aria-hidden="true">▣</span> {t('Images are sent to Google Gemini for reading. Avoid including patient names or personal details; MedSafe does not save images.')}</div>
           {loading && <div className="loading-message"><span className="spinner" /> {t('Carefully reading the prescription…')}</div>}
-          {error && <div className="error-message" role="alert">{t(error)}</div>}
+          {error && <div className="error-message" role="alert">{feedbackText(error)}</div>}
         </section>
 
         {medicines.length > 0 && (
@@ -840,7 +956,7 @@ function App() {
               {warnings.length > 0 && (
                 <div className="interaction-banner" role="alert">
                   <div className="alert-icon">!</div>
-                  <div><strong>{t('Possible interaction in the limited reference list')}</strong><ul>{warnings.map((warning) => <li key={warning.drugs.join('-')}>{warning.warning}</li>)}</ul><p>{t('This list is incomplete. Do not stop or change any medicine on your own. Ask your doctor or pharmacist.')}</p></div>
+                  <div><strong>{t('Possible interaction in the limited reference list')}</strong><ul>{warnings.map((warning) => <li key={warning.drugs.join('-')}>{t(warning.warning)}</li>)}</ul><p>{t('This list is incomplete. Do not stop or change any medicine on your own. Ask your doctor or pharmacist.')}</p></div>
                 </div>
               )}
 
@@ -865,7 +981,7 @@ function App() {
                   {interactionLoading ? t('Checking FDA labels…') : t('Check FDA labels')}
                 </button>
                 {medicines.length > 10 && <p className="interaction-result-error">{t('The FDA label lookup supports up to 10 medicines at a time.')}</p>}
-                {interactionError && <p className="interaction-result-error" role="alert">{t(interactionError)}</p>}
+                {interactionError && <p className="interaction-result-error" role="alert">{feedbackText(interactionError)}</p>}
                 {interactionCheck && (
                   <div className="interaction-result" role="status">
                     {interactionCheck.mentions.length > 0 ? (
@@ -874,7 +990,7 @@ function App() {
                         <ul>
                           {interactionCheck.mentions.map((mention, index) => (
                             <li key={`${mention.medicines.join('-')}-${index}`}>
-                              <b>{mention.medicines.join(' + ')}</b>: “{mention.excerpt}”
+                              <b>{mention.medicines.join(' + ')}</b>: “{translatedInteractionExcerpts[index] || mention.excerpt}”
                             </li>
                           ))}
                         </ul>
@@ -891,7 +1007,10 @@ function App() {
               </section>
 
               {unclear.length > 0 && (
-                <div className="unclear-note" role="alert"><strong>{t('NEEDS VERIFICATION — ask a doctor or pharmacist if unclear:')}</strong> {unclear.join(' · ')}</div>
+                <div className="unclear-note" role="alert"><strong>{t('NEEDS VERIFICATION — ask a doctor or pharmacist if unclear:')}</strong> {(language === 'hi-IN' ? translatedUnclear : unclear).join(' · ')}</div>
+              )}
+              {prescriptionTranslationError && language === 'hi-IN' && (
+                <p className="interaction-result-error" role="status">{t('Could not reach the translation service. The original text is shown.')}</p>
               )}
 
               <div className="medicine-list">
@@ -962,7 +1081,11 @@ function App() {
                           <label className={['hindi', 'instructions'].includes(field) ? 'field-wide' : ''} key={field}>
                             <span>{t(label)}</span>
                             <input
-                              value={medicine[field] || ''}
+                              value={
+                                isEditing || !['frequency', 'timing', 'duration', 'instructions', 'hindi'].includes(field)
+                                  ? medicine[field] || ''
+                                  : prescriptionTranslations[medicine.id]?.[field] || medicine[field] || ''
+                              }
                               placeholder={uncertainFields.includes(field) || !medicine[field] ? t('NEEDS VERIFICATION') : ''}
                               disabled={!isEditing}
                               onChange={(event) => updateMedicine(medicine.id, field, event.target.value)}
@@ -1045,11 +1168,11 @@ function App() {
                 })}
               </div>
               <div className="action-row">
-                <button type="button" className="button button-primary listen-button" onClick={listen} disabled={isSpeaking}><span aria-hidden="true">◖</span> {t('Listen in {language}', { language: t('English') })}</button>
+                <button type="button" className="button button-primary listen-button" onClick={listen} disabled={isSpeaking}><span aria-hidden="true">◖</span> {t('Listen in {language}', { language: t(language === 'hi-IN' ? 'Hindi' : 'English') })}</button>
                 {isSpeaking && <button type="button" className="button button-secondary" onClick={stopSpeaking}>{t('Stop speaking')}</button>}
                 <button type="button" className="button button-whatsapp" onClick={shareOnWhatsApp}><span aria-hidden="true">↗</span> {t('Send to family on WhatsApp')}</button>
               </div>
-              {speechMessage && <p className="speech-status" role="status" aria-live="polite">{t(speechMessage)}</p>}
+              {speechMessage && <p className="speech-status" role="status" aria-live="polite">{feedbackText(speechMessage)}</p>}
               <p className="prescription-disclaimer">{t('Decision-support only. Verify every medicine with a healthcare professional before use. A missing interaction warning does not mean a combination is safe. Never change or stop a prescribed medicine based on this tool.')}</p>
             </section>
           </>
@@ -1061,7 +1184,7 @@ function App() {
       <div className="prescription-empty-state" hidden={activeScreen !== 'prescription' || medicines.length > 0 || !unclear.length}>
         <h2>{t('No medicine could be read clearly')}</h2>
         <p>{t('Please confirm the prescription with a doctor or pharmacist. Do not use guessed medicine names or doses.')}</p>
-        <ul>{unclear.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
+        <ul>{(language === 'hi-IN' ? translatedUnclear : unclear).map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
       </div>
 
       <div className="health-screen-wrap" hidden={activeScreen !== 'health'}>
@@ -1082,7 +1205,16 @@ function App() {
       </div>
 
       <div className="emergency-screen-wrap" hidden={activeScreen !== 'emergency'}>
-        <EmergencyCard medicines={medicines} healthProfile={healthProfile} t={t} />
+        <EmergencyCard
+          medicines={medicines.map((medicine) => ({
+            ...medicine,
+            frequency: language === 'hi-IN'
+              ? prescriptionTranslations[medicine.id]?.frequency || medicine.frequency
+              : medicine.frequency,
+          }))}
+          healthProfile={healthProfile}
+          t={t}
+        />
       </div>
 
       <div className="cabinet-screen-wrap" hidden={activeScreen !== 'cabinet'}>

@@ -15,6 +15,7 @@ const PROFILE_LABELS = [
 ]
 
 export default function EmergencyCard({ medicines = [], healthProfile = {}, t = (s) => s }) {
+  const { language } = useLanguage()
   const [card, setCard] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
@@ -73,23 +74,23 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
   const buildReportText = () => {
     const lines = [
       '==============================',
-      'MEDSAFE - EMERGENCY & DOCTOR SUMMARY',
-      `Profile Tag: ${t(card.profileLabel || 'Self')}`,
-      `Generated: ${new Date().toLocaleString()}`,
+      t('MEDSAFE - EMERGENCY & DOCTOR SUMMARY'),
+      `${t('Profile Tag')}: ${t(card.profileLabel || 'Self')}`,
+      `${t('Generated')}: ${new Date().toLocaleString(language)}`,
       '==============================',
-      `Patient Name: ${card.fullName || 'Not specified'}`,
-      `Age: ${card.age || healthProfile?.age || 'Not specified'}`,
-      `Blood Group: ${card.bloodGroup || 'Not specified'}`,
-      `Allergies: ${card.allergies || 'None reported'}`,
-      `Conditions: ${card.conditions || 'None reported'}`,
-      `Emergency Contact: ${card.emergencyName || 'N/A'} (${card.emergencyPhone || 'N/A'})`,
-      `Primary Doctor: ${card.doctorName || 'N/A'} (${card.doctorPhone || 'N/A'})`,
+      `${t('Patient Name')}: ${card.fullName || t('Not specified')}`,
+      `${t('Age')}: ${card.age || healthProfile?.age || t('Not specified')}`,
+      `${t('Blood Group')}: ${card.bloodGroup || t('Not specified')}`,
+      `${t('Allergies')}: ${card.allergies || t('None reported')}`,
+      `${t('Conditions')}: ${card.conditions || t('None reported')}`,
+      `${t('Emergency Contact')}: ${card.emergencyName || t('Not available')} (${card.emergencyPhone || t('Not available')})`,
+      `${t('Primary Doctor')}: ${card.doctorName || t('Not available')} (${card.doctorPhone || t('Not available')})`,
       '',
-      'CURRENT MEDICATIONS:',
-      ...(activeMeds.length ? activeMeds.map((m, i) => `${i + 1}. ${m}`) : ['No active prescription loaded']),
+      t('CURRENT MEDICATIONS:'),
+      ...(activeMeds.length ? activeMeds.map((m, i) => `${i + 1}. ${m}`) : [t('No active prescription loaded')]),
       '',
-      card.notes ? `Additional Notes: ${card.notes}` : '',
-      'Disclaimer: Decision-support only. Confirm with a licensed doctor.'
+      card.notes ? `${t('Additional Notes')}: ${card.notes}` : '',
+      `${t('Disclaimer')}: ${t('Decision-support only. Confirm with a licensed doctor.')}`
     ].filter(Boolean)
     return lines.join('\n')
   }
@@ -165,7 +166,7 @@ export default function EmergencyCard({ medicines = [], healthProfile = {}, t = 
         <div className="emergency-form-grid">
           <label className="emergency-field">
             {t('Card Label / Profile Tag')}
-            <select className="emergency-input" value={t(card.profileLabel || 'Self')} onChange={(e) => updateField('profileLabel', e.target.value)}>
+            <select className="emergency-input" value={card.profileLabel || 'Self'} onChange={(e) => updateField('profileLabel', e.target.value)}>
               {PROFILE_LABELS.map((lbl) => (
                 <option key={lbl} value={lbl}>{t(lbl)}</option>
               ))}

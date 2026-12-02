@@ -10,6 +10,7 @@ import {
 import { classifyReading, getSafetyMessage, getTrendWarnings } from './healthSafety.js'
 import { collectSpeechResults, parseSpokenReading } from './healthParsing.js'
 import { translate, useLanguage } from './i18n.js'
+import { translateMedicalText } from './medicalTranslation.js'
 import './Health.css'
 
 const READINGS_STORAGE_KEY = 'medsafe-health-readings'
@@ -273,6 +274,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
   const [listening, setListening] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [speechMessage, setSpeechMessage] = useState('')
+  const [localizedFeedback, setLocalizedFeedback] = useState({})
 
   const recognitionRef = useRef(null)
   const localVoiceCaptureRef = useRef(null)
@@ -280,6 +282,34 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
   const speechRequestRef = useRef(0)
   const speechVoiceWaitRef = useRef(null)
   const speechStartTimerRef = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    const messages = [...new Set([
+      profileError,
+      profileNotice,
+      voiceStatus,
+      readingError,
+      speechMessage,
+    ].filter(Boolean))]
+    const untranslated = messages.filter((message) => translate(message, language) === message)
+    if (!untranslated.length || language === 'en-IN') {
+      setLocalizedFeedback({})
+      return () => { active = false }
+    }
+
+    void translateMedicalText(untranslated, language).then((translations) => {
+      if (!active) return
+      setLocalizedFeedback(Object.fromEntries(untranslated.map((message, index) => (
+        [message, translations[index]]
+      ))))
+    }).catch(() => {
+      if (active) setLocalizedFeedback({})
+    })
+    return () => { active = false }
+  }, [language, profileError, profileNotice, voiceStatus, readingError, speechMessage])
+
+  const feedbackText = (message) => localizedFeedback[message] || t(message)
 
   function cancelLocalVoiceCapture() {
     localVoiceRequestRef.current += 1
@@ -850,7 +880,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
         const response = await fetch('/api/read-meter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image, mediaType: file.type }),
+          body: JSON.stringify({ image, mediaType: file.type, preferredType: readingType }),
         })
         if (response.ok) {
           result = await response.json()
@@ -1500,12 +1530,12 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
 
             {profileError && (
               <p className="health-inline-error" role="alert">
-                {t(profileError)}
+                {feedbackText(profileError)}
               </p>
             )}
 
             {profileNotice && (
-              <p className="health-inline-note">{t(profileNotice)}</p>
+              <p className="health-inline-note">{feedbackText(profileNotice)}</p>
             )}
 
             <button
@@ -1550,7 +1580,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
             </div>
 
             {profileNotice && (
-              <p className="health-inline-note">{t(profileNotice)}</p>
+              <p className="health-inline-note">{feedbackText(profileNotice)}</p>
             )}
           </div>
         )}
@@ -1707,7 +1737,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
 
         {speechMessage && (
           <p className="health-inline-note" role="status" aria-live="polite">
-            {t(speechMessage)}
+            {feedbackText(speechMessage)}
           </p>
         )}
 
@@ -1748,7 +1778,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
 
         {voiceStatus && (
           <p className="health-inline-note" role="status" aria-live="polite">
-            {voiceStatus}
+            {feedbackText(voiceStatus)}
           </p>
         )}
 
@@ -1917,7 +1947,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
 
         {readingError && (
           <p className="health-inline-error" role="alert">
-            {t(readingError)}
+            {feedbackText(readingError)}
           </p>
         )}
 
