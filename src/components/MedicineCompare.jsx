@@ -1,235 +1,300 @@
-﻿import React, { useEffect, useState } from "react";
-import { useLanguage } from "../i18n.js";
-import "./MedicineCompare.css";
+import React, { useEffect, useState } from 'react'
+import { useLanguage } from '../i18n.js'
+import './MedicineCompare.css'
+
+const MAX_UPLOAD_BYTES = 7 * 1024 * 1024
+const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const MEDICINE_FIELDS = [
+  ['activeIngredients', 'Active ingredients'],
+  ['strength', 'Strength'],
+  ['dosageForm', 'Dosage form'],
+  ['typicalUses', 'Typical uses'],
+  ['labelDirections', 'Label directions'],
+  ['sideEffects', 'Side effects mentioned on label'],
+  ['warnings', 'Warnings and precautions'],
+]
+
+function isValidComparison(value) {
+  return Boolean(
+    value
+    && Array.isArray(value.medicines)
+    && value.medicines.length === 2
+    && value.medicines.every((medicine) => (
+      medicine
+      && typeof medicine.name === 'string'
+      && ['clear', 'partially_readable', 'unreadable'].includes(medicine.labelStatus)
+      && MEDICINE_FIELDS.every(([field]) => typeof medicine[field] === 'string')
+    ))
+    && value.comparison
+    && typeof value.comparison.keyDifferences === 'string'
+    && typeof value.comparison.ingredientOverlap === 'string',
+  )
+}
+
+function supportedImageType(file) {
+  if (ACCEPTED_IMAGE_TYPES.has(file.type)) return file.type
+  if (file.type) return ''
+
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  if (['jpg', 'jpeg'].includes(extension)) return 'image/jpeg'
+  if (extension === 'png') return 'image/png'
+  if (extension === 'webp') return 'image/webp'
+  return ''
+}
+
+function fileToOptimizedBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Could not read this photo. Please choose another image.'))
+    reader.onload = () => {
+      const image = new Image()
+      image.onerror = () => reject(new Error('This photo could not be opened. Try a clear JPG, PNG, or WebP image.'))
+      image.onload = () => {
+        const maxDimension = 1600
+        const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+        const context = canvas.getContext('2d')
+        if (!context) {
+          reject(new Error('This browser could not prepare the photo. Please try another browser.'))
+          return
+        }
+
+        context.drawImage(image, 0, 0, canvas.width, canvas.height)
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error('This photo could not be prepared. Please try again.'))
+            return
+          }
+          if (blob.size > MAX_UPLOAD_BYTES) {
+            reject(new Error('The prepared photo is over 7 MB. Choose a smaller image.'))
+            return
+          }
+
+          const compressedReader = new FileReader()
+          compressedReader.onerror = () => reject(new Error('This photo could not be prepared. Please try again.'))
+          compressedReader.onload = () => {
+            const dataUrl = String(compressedReader.result || '')
+            const separator = dataUrl.indexOf(',')
+            if (separator < 0) {
+              reject(new Error('This photo could not be prepared. Please try again.'))
+              return
+            }
+            resolve({ base64: dataUrl.slice(separator + 1), mediaType: 'image/jpeg' })
+          }
+          compressedReader.readAsDataURL(blob)
+        }, 'image/jpeg', 0.82)
+      }
+      image.src = String(reader.result || '')
+    }
+    reader.readAsDataURL(file)
+  })
+}
 
 export default function MedicineCompare() {
-  const { t } = useLanguage();
-
-  const [imageA, setImageA] = useState(null);
-  const [imageB, setImageB] = useState(null);
-  const [previewA, setPreviewA] = useState("");
-  const [previewB, setPreviewB] = useState("");
-  const [userQuestion, setUserQuestion] = useState("");
-  const [comparison, setComparison] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState("");
+  const { t } = useLanguage()
+  const [imageA, setImageA] = useState(null)
+  const [imageB, setImageB] = useState(null)
+  const [previewA, setPreviewA] = useState('')
+  const [previewB, setPreviewB] = useState('')
+  const [comparison, setComparison] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
-    if (!previewA) return undefined;
-    return () => URL.revokeObjectURL(previewA);
-  }, [previewA]);
+    if (!previewA) return undefined
+    return () => URL.revokeObjectURL(previewA)
+  }, [previewA])
 
   useEffect(() => {
-    if (!previewB) return undefined;
-    return () => URL.revokeObjectURL(previewB);
-  }, [previewB]);
+    if (!previewB) return undefined
+    return () => URL.revokeObjectURL(previewB)
+  }, [previewB])
 
-  const fileToOptimizedBase64 = (file) => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 1024;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width >= height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) {
-            const idx = dataUrl.indexOf(",");
-            resolve({ base64: idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl, mimeType: file.type || "image/jpeg" });
-            return;
-          }
-          ctx.drawImage(img, 0, 0, width, height);
-          const outMime = file.type === "image/png" ? "image/png" : "image/jpeg";
-          const outUrl = outMime === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.78);
-          const idx = outUrl.indexOf(",");
-          resolve({ base64: idx >= 0 ? outUrl.slice(idx + 1) : outUrl, mimeType: outMime });
-        } catch {
-          const idx = dataUrl.indexOf(",");
-          resolve({ base64: idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl, mimeType: file.type || "image/jpeg" });
-        }
-      };
-      img.onerror = () => {
-        const idx = dataUrl.indexOf(",");
-        resolve({ base64: idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl, mimeType: file.type || "image/jpeg" });
-      };
-      img.src = dataUrl;
-    };
-    reader.onerror = () => reject(new Error("Image read nahi ho saki."));
-    reader.readAsDataURL(file);
-  });
-
-  const runComparison = async (file1, file2, questionOverride) => {
-    if (!file1 || !file2) return;
-    const q = typeof questionOverride === "string" ? questionOverride.trim() : userQuestion.trim();
-    setNotice("");
-    setLoading(true);
-    try {
-      const [optA, optB] = await Promise.all([fileToOptimizedBase64(file1), fileToOptimizedBase64(file2)]);
-      const res = await fetch("/api/compare-medicines", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image1: optA.base64,
-          mediaType1: optA.mimeType,
-          image2: optB.base64,
-          mediaType2: optB.mimeType,
-          userQuestion: q,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        if (res.status === 404) {
-          throw new Error("Backend route (/api/compare-medicines) nahi mila. Kripya server restart karein (`npm run dev:all`).");
-        }
-        throw new Error(data?.error || "Dono photos ka comparison nahi ho saka.");
-      }
-      setComparison(data);
-    } catch (err) {
-      setComparison(null);
-      setNotice(err.message || "Comparison mein dikkat aayi.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handlePhotoChange = async (slot, file) => {
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setNotice("Kripya JPEG, PNG ya WebP photo chunein.");
-      return;
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      setNotice("Photo 12 MB se badi hai. Chhoti photo chunein.");
-      return;
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    setNotice("");
-    setComparison(null);
-
-    if (slot === "A") {
-      setImageA(file);
-      setPreviewA(previewUrl);
-      if (imageB) await runComparison(file, imageB, userQuestion);
+  const handlePhotoChange = (slot, file) => {
+    setComparison(null)
+    setNotice('')
+    if (slot === 'A') {
+      setImageA(null)
+      setPreviewA('')
     } else {
-      setImageB(file);
-      setPreviewB(previewUrl);
-      if (imageA) await runComparison(imageA, file, userQuestion);
+      setImageB(null)
+      setPreviewB('')
     }
-  };
+    if (!file) return
 
-  const handleAskSubmit = async (e) => {
-    e.preventDefault();
-    if (!imageA || !imageB) {
-      setNotice("Pehle Photo 1 aur Photo 2 dono upload karein.");
-      return;
+    if (!supportedImageType(file)) {
+      setNotice('Choose a JPG, JPEG, PNG, or WebP photo.')
+      return
     }
-    await runComparison(imageA, imageB, userQuestion);
-  };
+    if (!file.size || file.size > MAX_UPLOAD_BYTES) {
+      setNotice('Each photo must be smaller than 7 MB.')
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(file)
+    if (slot === 'A') {
+      setImageA(file)
+      setPreviewA(previewUrl)
+    } else {
+      setImageB(file)
+      setPreviewB(previewUrl)
+    }
+  }
+
+  const runComparison = async () => {
+    if (!imageA || !imageB) {
+      setNotice('Choose both medicine photos before comparing.')
+      return
+    }
+
+    setNotice('')
+    setComparison(null)
+    setLoading(true)
+    try {
+      const [photo1, photo2] = await Promise.all([
+        fileToOptimizedBase64(imageA),
+        fileToOptimizedBase64(imageB),
+      ])
+      const response = await fetch('/api/compare-medicines', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image1: photo1.base64,
+          mediaType1: photo1.mediaType,
+          image2: photo2.base64,
+          mediaType2: photo2.mediaType,
+        }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error('Medicine comparison service not found. Restart the backend and try again.')
+        }
+        throw new Error(data?.error || 'The medicine photos could not be compared. Please try again.')
+      }
+      if (!isValidComparison(data)) {
+        throw new Error('The comparison returned incomplete details. Please try again.')
+      }
+      setComparison(data)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The comparison could not be completed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
-    <section className="panel compare-panel" aria-label={t("Medicine Photo Compare")}>
+    <section className="panel compare-panel" aria-label={t('Medicine Photo Compare')}>
       <div className="panel-header">
-        <span className="eyebrow">{t("MEDICINE PHOTO COMPARE")}</span>
-        <h2>{t("Compare Two Medicine Photos")}</h2>
+        <span className="eyebrow">{t('MEDICINE PHOTO COMPARE')}</span>
+        <h2>{t('Compare Two Medicine Photos')}</h2>
+        <p className="muted">Upload clear photos of both packages. Only information visible on the labels is compared.</p>
       </div>
 
       <div className="card compare-controls">
         <div className="compare-selectors">
           <div className="field">
-            <label htmlFor="photo-compare-1">
-              <span>Photo 1 (Downloads / Device)</span>
-            </label>
+            <label htmlFor="photo-compare-1"><span>Medicine 1 package photo</span></label>
             <input
               id="photo-compare-1"
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               disabled={loading}
-              onChange={(e) => void handlePhotoChange("A", e.target.files?.[0])}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                handlePhotoChange('A', file)
+              }}
             />
-            {previewA && <img src={previewA} alt={imageA?.name || "Photo 1"} />}
+            {previewA && <img src={previewA} alt={`Preview of ${imageA?.name || 'medicine 1 package'}`} />}
           </div>
 
           <div className="field">
-            <label htmlFor="photo-compare-2">
-              <span>Photo 2 (Downloads / Device)</span>
-            </label>
+            <label htmlFor="photo-compare-2"><span>Medicine 2 package photo</span></label>
             <input
               id="photo-compare-2"
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               disabled={loading}
-              onChange={(e) => void handlePhotoChange("B", e.target.files?.[0])}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                handlePhotoChange('B', file)
+              }}
             />
-            {previewB && <img src={previewB} alt={imageB?.name || "Photo 2"} />}
+            {previewB && <img src={previewB} alt={`Preview of ${imageB?.name || 'medicine 2 package'}`} />}
           </div>
         </div>
 
-        <form onSubmit={handleAskSubmit} className="field" style={{ marginTop: 12 }}>
-          <label htmlFor="compare-user-question">
-            <span>
-              {comparison?.followUpPrompt || "Aapko kya bimari ya symptoms hain? Yahan batayein"}
+        {notice && <div className="alert-banner" role="alert">{notice}</div>}
+
+        <div className="compare-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={loading || !imageA || !imageB}
+            onClick={() => void runComparison()}
+          >
+            {loading ? 'Comparing medicines…' : 'Compare Medicines'}
+          </button>
+          {loading && (
+            <span className="compare-loading" role="status" aria-live="polite">
+              Reading both package labels. Blurry or unreadable text will be marked clearly.
             </span>
-          </label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              id="compare-user-question"
-              type="text"
-              value={userQuestion}
-              disabled={loading}
-              placeholder="Ex: Mujhe bukhar, hararat aur halka badan dard hai..."
-              onChange={(e) => setUserQuestion(e.target.value)}
-              style={{ flex: "1 1 260px" }}
-            />
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? "Compare kar rahe hain..." : "Compare & Batayein"}
-            </button>
-          </div>
-        </form>
-
-        {loading && (
-          <div className="alert-banner" role="status">
-            Dono photos ka text padh kar dawaiyon ki pehchan aur comparison ban raha hai...
-          </div>
-        )}
-        {notice && (
-          <div className="alert-banner" role="status">
-            {notice}
-          </div>
-        )}
-
-        {comparison && (
-          <div className="card" style={{ marginTop: 12, padding: 14 }}>
-            <p style={{ margin: "6px 0" }}>
-              <strong>Photo 1 — Yeh iski dawai hai ({comparison.med1Title}):</strong> {comparison.med1Details}
-            </p>
-            <p style={{ margin: "6px 0" }}>
-              <strong>Photo 2 — Yeh iski dawai hai ({comparison.med2Title}):</strong> {comparison.med2Details}
-            </p>
-            <p style={{ margin: "8px 0" }}>
-              <strong>Aapko kya bimari hai?:</strong> {comparison.followUpPrompt}
-            </p>
-            {comparison.recommendation && (
-              <p style={{ margin: "8px 0 0" }}>
-                <strong>Faisla / Salah:</strong> {comparison.recommendation}
-              </p>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {comparison && (
+        <section className="medicine-comparison" aria-label="Medicine comparison results">
+          <div className="compare-warning" role="note">
+            This comparison is based only on visible package-label information and may contain reading errors.
+            It is not medical advice and does not recommend which medicine to take. Verify unclear details with
+            a pharmacist or healthcare professional.
+          </div>
+
+          <div className="compare-table-wrap card">
+            <table className="compare-table">
+              <caption className="compare-sr-only">Comparison of visible information on the two medicine package labels</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Label information</th>
+                  <th scope="col">Medicine 1: {comparison.medicines[0].name}</th>
+                  <th scope="col">Medicine 2: {comparison.medicines[1].name}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Label readability</td>
+                  <td>{comparison.medicines[0].labelStatus.replace('_', ' ')}</td>
+                  <td>{comparison.medicines[1].labelStatus.replace('_', ' ')}</td>
+                </tr>
+                {MEDICINE_FIELDS.map(([field, label]) => (
+                  <tr key={field}>
+                    <td>{label}</td>
+                    <td>{comparison.medicines[0][field]}</td>
+                    <td>{comparison.medicines[1][field]}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td>Key differences</td>
+                  <td className="comparison-summary-cell" colSpan="2" data-label="Comparison">
+                    {comparison.comparison.keyDifferences}
+                  </td>
+                </tr>
+                <tr>
+                  <td>Possible ingredient overlap</td>
+                  <td className="comparison-summary-cell" colSpan="2" data-label="Comparison">
+                    {comparison.comparison.ingredientOverlap}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </section>
-  );
+  )
 }

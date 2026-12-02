@@ -15,6 +15,7 @@ import {
   parsePrescriptionOcrText,
   readOcrSpaceText,
 } from './ocrSpace.js'
+import { normalizeMedicineComparison } from './medicineComparison.js'
 import { classifyPrintedRange } from './reportClassification.js'
 
 const app = express()
@@ -60,6 +61,7 @@ app.use(cors({
   credentials: true,
 }))
 app.use(cookieParser())
+app.use('/api/compare-medicines', express.json({ limit: '20mb' }))
 app.use(express.json({ limit: '10mb' }))
 
 const patientSchema = new mongoose.Schema({
@@ -888,7 +890,7 @@ Copy visible text only. Never infer an ingredient, strength, or dosage form from
 })
 
 app.post('/api/compare-medicines', aiRateLimit, async (req, res) => {
-  const { image1, mediaType1, image2, mediaType2, userQuestion } = req.body || {}
+  const { image1, mediaType1, image2, mediaType2 } = req.body || {}
   const decoded1 = decodeMeterImage(image1, mediaType1)
   const decoded2 = decodeMeterImage(image2, mediaType2)
 
@@ -898,118 +900,82 @@ app.post('/api/compare-medicines', aiRateLimit, async (req, res) => {
   if (decoded2.error) {
     return res.status(400).json({ error: `Photo 2: ${decoded2.error}` })
   }
-  if (!process.env.GEMINI_API_KEY) {
+
+  const cleanKey = String(process.env.GEMINI_API_KEY || '').replace(/[^\x21-\x7E]/g, '').trim()
+  if (!cleanKey) {
     return res.status(503).json({ error: 'Medicine photo comparison is unavailable. Add GEMINI_API_KEY to the .env file.' })
   }
 
-  const symptomInput = String(userQuestion || '').trim()
-
   const prompt = [
-    'You are a careful, helpful medicine comparison assistant speaking in warm, natural Hinglish.',
-    'The user uploaded two medicine photos from their device: Image 1 is Photo 1, and Image 2 is Photo 2.',
-    'Work for ANY medicine across hundreds of brands, strips, generic salts, syrups, tablets, capsules, or ointments by reading visible text and ingredients on the packages.',
-    symptomInput
-      ? `User specified illness / symptoms: "${symptomInput}"`
-      : 'User has not specified illness/symptoms yet; identify both medicines clearly and ask what illness or symptoms they have.',
-    'Return STRICT JSON only (no markdown fences) with this exact shape:',
-    '{"med1Title":"","med1Details":"","med2Title":"","med2Details":"","followUpPrompt":"","recommendation":""}',
-    'Guidelines:',
-    '- med1Title: visible medicine name, strength, and main salt/ingredient if shown on Photo 1.',
-    '- med1Details: extract key readable label text/details and explain in simple Hinglish "Yeh iski dawai hai" (kis kaam/bimari ke liye aati hai).',
-    '- med2Title: visible medicine name, strength, and main salt/ingredient if shown on Photo 2.',
-    '- med2Details: extract key readable label text/details and explain in simple Hinglish "Yeh iski dawai hai" (kis kaam/bimari ke liye aati hai).',
-    '- followUpPrompt: if symptomInput is empty, ask clearly in Hinglish: "Aapko kya bimari ya symptoms hain? Yahan batayein taaki compare karke bataya ja sake." If symptomInput is provided, summarize the user\'s mentioned illness/symptoms briefly.',
-    '- recommendation: if symptomInput is empty, give brief general comparison ("agar aisa hai toh ye / agar aisa hai toh ye") and remind them to share their illness/symptoms and confirm with a doctor/pharmacist. If symptomInput IS provided: compare both medicines against those exact symptoms; state clearly which one seems more suited OR if neither matches the illness/symptoms (or if both share the same active salt / could overlap/conflict), clearly say in Hinglish that "in dono mein se koi nahi leni chahiye, aap kisi aur (ya doctor/pharmacist) se consult karein", and always advise confirming with a doctor or pharmacist.'
+    'Read the two medicine package photos and report only information visibly printed on each label.',
+    'Image 1 is Medicine 1. Image 2 is Medicine 2.',
+    'Return STRICT JSON only with exactly this structure:',
+    '{"medicines":[{"labelStatus":"clear","name":"","activeIngredients":"","strength":"","dosageForm":"","typicalUses":"","labelDirections":"","sideEffects":"","warnings":""},{"labelStatus":"clear","name":"","activeIngredients":"","strength":"","dosageForm":"","typicalUses":"","labelDirections":"","sideEffects":"","warnings":""}],"comparison":{"keyDifferences":"","ingredientOverlap":""}}',
+    'For every medicine, copy only clearly readable text from its own photo. Never infer details from the brand name, known medicine information, or the other photo.',
+    'Typical uses may be included only when a use is explicitly printed on that label. Label directions, side effects, warnings, and precautions must also be explicitly printed and readable.',
+    'labelStatus must be exactly "clear", "partially_readable", or "unreadable". Use "Not visible" for a detail absent from a readable label. Use "partially_readable" when some label text can be read and "unreadable" when the label cannot be read. For unclear medicine names or unreadable fields use "Could not identify clearly".',
+    'keyDifferences must state only factual differences between readable label text. ingredientOverlap may name only ingredient text that is visibly the same on both labels; do not infer equivalent ingredients. If either comparison cannot be established from the photos, use "Could not identify clearly".',
+    'Do not ask about symptoms. Do not diagnose, recommend a medicine, suggest what to take, provide personalized dosage or treatment instructions, or claim that medicines are safe or interchangeable.',
   ].join('\n')
 
   try {
-    const cleanKey = String(process.env.GEMINI_API_KEY || '').replace(/[^\x21-\x7E]/g, '').trim()
-    const candidateModels = Array.isArray(models) && models.length > 0 ? models : ['gemini-2.5-flash']
-    const payload = JSON.stringify({
-      contents: [{
-        parts: [
-          { text: prompt },
-          { inline_data: { mime_type: mediaType1, data: decoded1.buffer.toString('base64') } },
-          { inline_data: { mime_type: mediaType2, data: decoded2.buffer.toString('base64') } },
-        ],
-      }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.35 },
-    })
+    const geminiResponse = await fetchGeminiWithFallback(cleanKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: mediaType1, data: decoded1.buffer.toString('base64') } },
+            { inline_data: { mime_type: mediaType2, data: decoded2.buffer.toString('base64') } },
+          ],
+        }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 1400 },
+      }),
+      signal: AbortSignal.timeout(65_000),
+    }, 'Medicine photo comparison')
 
-    let result = null
-    let lastFailure = null
-
-    for (const modelName of candidateModels) {
-      const apiUrl = new URL(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(cleanKey)}`)
-      let geminiResponse = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        signal: AbortSignal.timeout(65_000),
-      })
-
-      if (geminiResponse.status === 429 || geminiResponse.status === 503) {
-        await new Promise((r) => setTimeout(r, 900))
-        geminiResponse = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-          signal: AbortSignal.timeout(65_000),
-        })
-      }
-
-      const parsedBody = await geminiResponse.json().catch(() => null)
-      if (geminiResponse.ok) {
-        result = parsedBody
-        break
-      }
-
-      lastFailure = getGeminiProviderFailure(
+    const result = await geminiResponse.json().catch(() => null)
+    if (!geminiResponse.ok) {
+      const failure = getGeminiProviderFailure(
         'Medicine photo comparison',
         geminiResponse,
-        parsedBody,
+        result,
         'Could not compare the medicine photos. Try clearer photos.',
       )
-
-      if (geminiResponse.status !== 429 && geminiResponse.status !== 503) {
-        return res.status(lastFailure.status).json({ error: lastFailure.error })
-      }
+      return res.status(failure.status).json({ error: failure.error })
     }
 
-    if (!result) {
-      const statusCode = lastFailure?.status || 503
-      const errMsg = lastFailure?.error || 'Gemini is temporarily busy. Thodi der baad dobara try karein.'
-      return res.status(statusCode).json({ error: errMsg })
-    }
-
-    const rawText = result?.candidates?.[0]?.content?.parts
-      ?.map((p) => p?.text || '')
+    const responseText = result?.candidates?.[0]?.content?.parts
+      ?.map((part) => part?.text || '')
       .join('')
       .trim()
-
-    if (!rawText) {
-      return res.status(502).json({ error: 'Empty comparison response from Gemini.' })
+    if (!responseText) {
+      console.error('Medicine photo comparison failed:', { stage: 'empty Gemini response' })
+      return res.status(502).json({ error: 'Gemini returned no readable comparison. Try clearer label photos.' })
     }
 
-    const jsonText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
     let parsed
     try {
-      parsed = JSON.parse(jsonText)
-    } catch {
-      return res.status(502).json({ error: 'Could not parse comparison result.' })
+      parsed = JSON.parse(responseText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim())
+    } catch (error) {
+      console.error('Medicine photo comparison failed:', {
+        stage: 'model JSON parsing',
+        errorName: error?.name || 'Error',
+      })
+      return res.status(502).json({ error: 'Gemini returned an unreadable comparison. Please try again.' })
     }
 
-    return res.json({
-      med1Title: String(parsed?.med1Title || 'Photo 1').trim(),
-      med1Details: String(parsed?.med1Details || '').trim(),
-      med2Title: String(parsed?.med2Title || 'Photo 2').trim(),
-      med2Details: String(parsed?.med2Details || '').trim(),
-      followUpPrompt: String(parsed?.followUpPrompt || 'Aapko kya bimari ya symptoms hain?').trim(),
-      recommendation: String(parsed?.recommendation || '').trim(),
-    })
+    const comparison = normalizeMedicineComparison(parsed)
+    if (!comparison) {
+      console.error('Medicine photo comparison failed:', { stage: 'response schema validation' })
+      return res.status(502).json({ error: 'Gemini returned incomplete comparison details. Please try again.' })
+    }
+
+    return res.json(comparison)
   } catch (error) {
-    logGeminiRequestError('Medicine compare', error)
-    return res.status(502).json({ error: 'Could not reach Gemini for medicine comparison.' })
+    logGeminiRequestError('Medicine photo comparison', error)
+    return res.status(502).json({ error: 'Could not reach Gemini for medicine comparison. Please try again.' })
   }
 })
 
@@ -1695,7 +1661,7 @@ app.use('/api', (req, res) => {
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error)
   if (error?.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'The request is too large. Choose a file smaller than 7 MB.' })
+    return res.status(413).json({ error: 'The request is too large. Choose smaller photos and try again.' })
   }
   if (error?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'The request body must be valid JSON.' })
