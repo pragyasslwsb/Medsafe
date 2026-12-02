@@ -1,3 +1,4 @@
+﻿import PrescriptionOcrBox from './components/PrescriptionOcrBox'
 import MedCabinet from './components/MedCabinet.jsx'
 import { useLanguage } from './i18n.js'
 import MedicineCompare from './components/MedicineCompare.jsx'
@@ -1052,6 +1053,7 @@ function App() {
             </section>
           </>
         )}
+        <PrescriptionOcrBox />
       </main>
 
       <div className="prescription-empty-state" hidden={activeScreen !== 'prescription' || medicines.length > 0 || !unclear.length}>

@@ -1,4 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import PrescriptionOcrBox from './components/PrescriptionOcrBox'
+import LabReportAskAi from './components/LabReportAskAi.jsx'
 import { useLanguage } from './i18n.js'
 import './LabReport.css'
 
@@ -170,6 +172,53 @@ async function prepareReportFile(file) {
 
 function statusLabel(status) {
   return { low: 'Low', high: 'High', normal: 'Normal', unknown: 'Check' }[status] || 'Check'
+}
+
+function localizeOcrReport(report, language) {
+  const isHindi = language === 'hi-IN'
+  const tests = report.tests.map((test) => {
+    const result = [test.value, test.unit].filter(Boolean).join(' ')
+    let meaning
+    if (test.status === 'low') {
+      meaning = isHindi
+        ? `${result} report ki printed range (${test.reference_range}) se neeche hai.`
+        : `${result} is below the reference range printed on this report (${test.reference_range}).`
+    } else if (test.status === 'high') {
+      meaning = isHindi
+        ? `${result} report ki printed range (${test.reference_range}) se upar hai.`
+        : `${result} is above the reference range printed on this report (${test.reference_range}).`
+    } else if (test.status === 'normal') {
+      meaning = isHindi
+        ? `${result} report ki printed range (${test.reference_range}) ke andar hai.`
+        : `${result} is within the reference range printed on this report (${test.reference_range}).`
+    } else {
+      meaning = isHindi
+        ? 'Saaf printed reference range nahi mili, isliye high/low classify nahi kiya gaya.'
+        : 'No clear printed reference range was found, so this result was not classified as high or low.'
+    }
+    return { ...test, meaning }
+  })
+  const counts = {
+    lowHigh: tests.filter((test) => test.status === 'low' || test.status === 'high').length,
+    normal: tests.filter((test) => test.status === 'normal').length,
+    unknown: tests.filter((test) => test.status === 'unknown').length,
+  }
+  const summary = isHindi
+    ? [
+      `Report se ${tests.length} test result padhe gaye.`,
+      counts.lowHigh ? `${counts.lowHigh} result printed range se bahar hain.` : '',
+      counts.normal ? `${counts.normal} result printed range ke andar hain.` : '',
+      counts.unknown ? `${counts.unknown} result ki range saaf nahi mili.` : '',
+      'Yeh sirf report ki printed range se tulna hai, diagnosis nahi. Har value original report se milayein aur doctor se discuss karein.',
+    ].filter(Boolean).join(' ')
+    : [
+      `${tests.length} result(s) were transcribed from this report.`,
+      counts.lowHigh ? `${counts.lowHigh} result(s) are outside the printed range.` : '',
+      counts.normal ? `${counts.normal} result(s) are within the printed range.` : '',
+      counts.unknown ? `${counts.unknown} result(s) could not be classified because a clear range was not found.` : '',
+      'This only compares results with ranges printed on the report; it is not a diagnosis. Check each value against the original and discuss it with your doctor.',
+    ].filter(Boolean).join(' ')
+  return { ...report, tests, summary }
 }
 
 function todayAsInputDate() {
@@ -399,6 +448,7 @@ function LabReport() {
           summary: reportToSave.summary,
           questions_for_doctor: reportToSave.questions_for_doctor,
           unclear: reportToSave.unclear,
+          source: reportToSave.source === 'ocr-space' ? 'ocr-space' : 'gemini',
         }),
     })
     const result = await response.json()
@@ -574,6 +624,12 @@ function LabReport() {
   async function applyLanguageToReport(baseReport, targetLanguage) {
     const requestId = ++translationRequest.current
     setTranslationError('')
+    if (baseReport.source === 'ocr-space') {
+      setReport(localizeOcrReport(baseReport, targetLanguage))
+      setTranslationError('OCR.Space report text is not sent to Gemini for translation; explanations are generated from the printed ranges.')
+      setTranslationLoading(false)
+      return
+    }
     if (targetLanguage === 'en-IN') {
       setReport(baseReport)
       setTranslationLoading(false)
@@ -671,6 +727,7 @@ function LabReport() {
         summary: result.summary,
         questions_for_doctor: result.questions_for_doctor.filter((question) => typeof question === 'string').slice(0, 3),
         unclear: result.unclear.filter((item) => typeof item === 'string'),
+        source: result.source === 'ocr-space' ? 'ocr-space' : 'gemini',
       }
       setSourceReport(extractedReport)
       setReport(extractedReport)
@@ -720,6 +777,16 @@ function LabReport() {
       : unknownCount
         ? t('Some values need a range check')
         : t('All values are in range')
+  const labReportQuestionContext = report
+    ? [
+      `Summary: ${report.summary}`,
+      ...report.tests.map((test) => (
+        `${test.name}: ${test.value || 'not readable'} ${test.unit}; printed range: ${test.reference_range || 'not shown'}; status: ${statusLabel(test.status)}; explanation: ${test.meaning || 'not available'}`
+      )),
+      ...report.questions_for_doctor.map((question) => `Question for doctor: ${question}`),
+      ...report.unclear.map((item) => `Needs checking: ${item}`),
+    ].join('\n').slice(0, 50000)
+    : ''
 
   return (
     <section className="lab-report" aria-labelledby="lab-heading">
@@ -775,7 +842,7 @@ function LabReport() {
           </button>
         </div>
 
-        <p className="lab-privacy-note">{t('The image or PDF is sent to Google Gemini to read it. Hide the patient name and ID before uploading. MedSafe does not save the file.')}</p>
+        <p className="lab-privacy-note">{t('Uploads are sent to OCR.Space when OCR_SPACE_API_KEY is configured; otherwise they use Google Gemini. Hide personal details first; MedSafe does not save the uploaded file.')}</p>
       </section>
 
       <section className="lab-history-panel" aria-labelledby="lab-history-heading">
@@ -951,7 +1018,9 @@ function LabReport() {
             <p className="lab-ai-note" role="note">
               {isDemoReport
                 ? t('Fictional demo values — not a real patient report or medical advice.')
-                : t('AI-extracted results and AI-generated explanations are not independently verified. Check every test, value, range, and classification against the original report and discuss it with your doctor.')}
+                : report.source === 'ocr-space'
+                  ? t('OCR-transcribed values are not interpreted or verified. Check every test, value, unit, range, and classification against the original report and discuss it with your doctor.')
+                  : t('AI-extracted results and AI-generated explanations are not independently verified. Check every test, value, range, and classification against the original report and discuss it with your doctor.')}
             </p>
             <div className="lab-summary-actions">
               <button type="button" className="lab-button lab-button-secondary" onClick={listenToReport} disabled={translationLoading}><span aria-hidden="true">◖</span> {t('Listen')}</button>
@@ -1009,6 +1078,8 @@ function LabReport() {
               <ul>{report.unclear.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
             </section>
           )}
+
+          <LabReportAskAi reportText={labReportQuestionContext} />
         </div>
       )}
 
@@ -1018,4 +1089,7 @@ function LabReport() {
 }
 
 export default LabReport
+
+
+
 

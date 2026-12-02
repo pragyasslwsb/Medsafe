@@ -77,3 +77,19 @@ test('parses spoken blood sugar and Hindi numerals', () => {
   })
   assert.equal(parseSpokenReading('शुगर १४०', 'bp').value, '140')
 })
+
+test('extracts one- to four-digit sugar readings in English and Hindi contexts', () => {
+  for (const [transcript, expected] of [
+    ['sugar 10', '10'],
+    ['sugar 120', '120'],
+    ['glucose 260', '260'],
+    ['शुगर २६०', '260'],
+    ['शुगर 1234', '1234'],
+    ['sugar one hundred twenty', '120'],
+    ['शुगर एक सौ बीस', '120'],
+  ]) {
+    const reading = parseSpokenReading(transcript, 'bp')
+    assert.equal(reading.type, 'sugar')
+    assert.equal(reading.value, expected)
+  }
+})

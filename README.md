@@ -40,7 +40,10 @@ MedSafe aims to simplify this process by providing a centralized platform for or
 - Provides confidence information and verification options.
 - Includes Hindi medicine instructions.
 
-### 2. 💊 Medicine Interaction Checker
+### 2. 💊 Medicine Comparison & Interaction Checker
+- Compares two uploaded medicine package photos side by side, including visible ingredients, strength, dosage form, typical use and cautions when available.
+- Lets users ask follow-up questions about the two medicines.
+- Asks users to verify photo-read details and consult a doctor or pharmacist before medicine decisions.
 - Checks potential interactions between medicines.
 - Provides medicine safety information.
 - Includes warnings for relevant health conditions.
@@ -70,7 +73,7 @@ MedSafe aims to simplify this process by providing a centralized platform for or
 - Hindi and English language support.
 - Translation of medical information.
 - Hindi text-to-speech support.
-- Voice input for filling information.
+- English and Hindi voice input for health readings. If browser speech recognition is unavailable, an on-device Whisper model transcribes locally without sending audio to a server; model files download on first use and are cached by the browser.
 
 ### 7. 📲 Family Notifications
 - Supports sharing health updates with family members through WhatsApp.
@@ -101,6 +104,7 @@ MedSafe aims to simplify this process by providing a centralized platform for or
 - Google Gemini API
 - FDA Drug Label API
 - Browser Speech Recognition
+- Transformers.js Whisper running in the browser for local speech-to-text
 - Text-to-Speech
 
 ---
@@ -157,9 +161,12 @@ PORT=3001
 MONGODB_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret
 GEMINI_API_KEY=your_gemini_api_key
+OCR_SPACE_API_KEY=your_ocr_space_api_key
 ```
 
 Use the exact variable names expected by your backend configuration. Never commit your actual API keys or secrets.
+
+When `OCR_SPACE_API_KEY` is configured, the existing prescription and lab-report upload routes use OCR.Space instead of Gemini. If it is not configured, those routes use the existing Gemini integration when `GEMINI_API_KEY` is available. OCR.Space's free tier has a 1 MB upload limit and supports PDFs up to 3 pages; OCR transcribes text but does not verify medicine handwriting or provide medical interpretation. Values without a clearly printed reference range remain unclassified.
 
 ### 5. Run the Application
 

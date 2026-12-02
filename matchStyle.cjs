@@ -163,7 +163,7 @@ export default function Reminders() {
                 <div className="reminder-item-actions">
                   <button 
                     onClick={() => toggleActive(rem.id)} 
-                    className={`reminder-toggle-btn ${rem.active ? 'active' : 'muted'}`}
+                    className={'reminder-toggle-btn ' + (rem.active ? 'active' : 'muted')}
                   >
                     {rem.active ? 'Alarm Active ??' : 'Muted ??'}
                   </button>

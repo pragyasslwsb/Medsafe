@@ -167,6 +167,138 @@
   margin-top: 0.25rem;
 }
 
+.compare-medicine-name {
+  display: grid;
+  gap: 0.35rem;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.compare-medicine-name input,
+.compare-question-form input {
+  min-width: 0;
+  padding: 0.62rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+}
+
+.compare-medicine-name input:focus,
+.compare-question-form input:focus {
+  outline: 2px solid rgba(15, 118, 110, 0.35);
+  border-color: #0f766e;
+}
+
+.medicine-comparison {
+  margin-top: 1.25rem;
+}
+
+.medicine-comparison h3 {
+  margin: 0 0 0.7rem;
+  color: #0f172a;
+  font-size: 1.08rem;
+}
+
+.compare-summary {
+  margin: 0.9rem 0;
+  color: #1e293b;
+  line-height: 1.6;
+}
+
+.compare-warning {
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid #b45309;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.compare-ask {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.compare-question-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.compare-question-chips button,
+.compare-question-form button {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #0f766e;
+  border-radius: 9px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.compare-question-chips button:disabled,
+.compare-question-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.compare-chat {
+  display: grid;
+  gap: 0.55rem;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0.85rem 0;
+}
+
+.compare-chat-message {
+  max-width: 92%;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #1e293b;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.compare-chat-message strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: #0f766e;
+  font-size: 0.8rem;
+}
+
+.compare-chat-message.user {
+  justify-self: end;
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.compare-chat-message.user strong {
+  color: #ccfbf1;
+}
+
+.compare-question-form {
+  display: flex;
+  gap: 0.55rem;
+}
+
+.compare-question-form input {
+  flex: 1;
+}
+
+.compare-question-form button {
+  background: #0f766e;
+  color: #ffffff;
+}
+
 .compare-selectors select {
   width: 100%;
   padding: 0.62rem 0.78rem;
@@ -273,6 +405,10 @@
     grid-template-columns: 1fr;
   }
 
+  .compare-question-form {
+    flex-direction: column;
+  }
+
   .compare-table {
     min-width: 100%;
   }
@@ -317,5 +453,55 @@
   .compare-table tbody td {
     padding: 0.6rem 0.85rem;
     border-bottom: 1px solid #f1f5f9;
+  }
+}
+
+/* --- UI Polish: Consistent Elevation, Hindi Line-Height & Responsive Spacing --- */
+.app-shell h1,
+.app-shell h2,
+.app-shell h3,
+.app-shell p,
+.app-shell button,
+.app-shell label,
+.app-shell span {
+  overflow-wrap: anywhere;
+}
+
+.app-shell:lang(hi),
+.app-shell [lang="hi"] {
+  line-height: 1.58;
+}
+
+.app-shell:lang(hi) h1,
+.app-shell:lang(hi) h2,
+.app-shell:lang(hi) h3,
+.app-shell:lang(hi) .eyebrow,
+.app-shell:lang(hi) .cab-banner-tag {
+  letter-spacing: 0;
+  line-height: 1.38;
+}
+
+.app-shell .card,
+.app-shell .panel,
+.app-shell .cab-form-card,
+.app-shell .cab-item-card,
+.app-shell .rem-card {
+  border-radius: 18px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+@media (max-width: 640px) {
+  .app-shell .cab-banner,
+  .app-shell .rem-header-banner,
+  .app-shell .emergency-id-card,
+  .app-shell .lab-hero {
+    padding: 1.35rem 1.25rem !important;
+    border-radius: 18px !important;
+  }
+
+  .app-shell .compare-panel {
+    margin: 0.85rem 0.75rem;
+    padding: 1.1rem;
+    border-radius: 16px;
   }
 }

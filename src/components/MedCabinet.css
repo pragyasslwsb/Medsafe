@@ -300,3 +300,53 @@
   cursor: pointer !important;
   margin-left: auto !important;
 }
+
+/* --- UI Polish: Consistent Elevation, Hindi Line-Height & Responsive Spacing --- */
+.app-shell h1,
+.app-shell h2,
+.app-shell h3,
+.app-shell p,
+.app-shell button,
+.app-shell label,
+.app-shell span {
+  overflow-wrap: anywhere;
+}
+
+.app-shell:lang(hi),
+.app-shell [lang="hi"] {
+  line-height: 1.58;
+}
+
+.app-shell:lang(hi) h1,
+.app-shell:lang(hi) h2,
+.app-shell:lang(hi) h3,
+.app-shell:lang(hi) .eyebrow,
+.app-shell:lang(hi) .cab-banner-tag {
+  letter-spacing: 0;
+  line-height: 1.38;
+}
+
+.app-shell .card,
+.app-shell .panel,
+.app-shell .cab-form-card,
+.app-shell .cab-item-card,
+.app-shell .rem-card {
+  border-radius: 18px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+@media (max-width: 640px) {
+  .app-shell .cab-banner,
+  .app-shell .rem-header-banner,
+  .app-shell .emergency-id-card,
+  .app-shell .lab-hero {
+    padding: 1.35rem 1.25rem !important;
+    border-radius: 18px !important;
+  }
+
+  .app-shell .compare-panel {
+    margin: 0.85rem 0.75rem;
+    padding: 1.1rem;
+    border-radius: 16px;
+  }
+}

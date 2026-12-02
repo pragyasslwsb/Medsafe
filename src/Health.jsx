@@ -33,7 +33,37 @@ const colors = {
 }
 
 const speechRecognitionSupported = typeof window !== 'undefined'
-  && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
+  && Boolean(
+    window.SpeechRecognition
+    || window.webkitSpeechRecognition
+    || (
+      window.navigator.mediaDevices?.getUserMedia
+      && typeof window.MediaRecorder !== 'undefined'
+      && typeof window.OfflineAudioContext !== 'undefined'
+    ),
+  )
+
+async function enableOnDeviceSpeechRecognition(Recognition, recognition, language) {
+  if (!('processLocally' in recognition) || typeof Recognition.available !== 'function') {
+    return false
+  }
+
+  const options = { langs: [language], processLocally: true }
+  let availability = await Recognition.available(options)
+
+  if (
+    (availability === 'downloadable' || availability === 'downloading')
+    && typeof Recognition.install === 'function'
+  ) {
+    await Recognition.install({ langs: [language] })
+    availability = await Recognition.available(options)
+  }
+
+  if (availability !== 'available') return false
+
+  recognition.processLocally = true
+  return true
+}
 
 function readStorage(key, fallback) {
   try {
@@ -234,6 +264,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
   })
 
   const [voicePreview, setVoicePreview] = useState('')
+  const [voiceStatus, setVoiceStatus] = useState('')
   const [photoConfidence, setPhotoConfidence] = useState(null)
   const [source, setSource] = useState('manual')
   const [activeReadingId, setActiveReadingId] = useState('')
@@ -244,9 +275,24 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
   const [speechMessage, setSpeechMessage] = useState('')
 
   const recognitionRef = useRef(null)
+  const localVoiceCaptureRef = useRef(null)
+  const localVoiceRequestRef = useRef(0)
   const speechRequestRef = useRef(0)
   const speechVoiceWaitRef = useRef(null)
   const speechStartTimerRef = useRef(null)
+
+  function cancelLocalVoiceCapture() {
+    localVoiceRequestRef.current += 1
+    const capture = localVoiceCaptureRef.current
+    if (!capture) return
+
+    window.clearTimeout(capture.timer)
+    capture.recorder.onstop = null
+    capture.recorder.onerror = null
+    if (capture.recorder.state === 'recording') capture.recorder.stop()
+    capture.stream.getTracks().forEach((track) => track.stop())
+    localVoiceCaptureRef.current = null
+  }
 
   useEffect(() => {
     try {
@@ -274,6 +320,8 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
         recognitionRef.current = null
       }
 
+      cancelLocalVoiceCapture()
+
       speechRequestRef.current += 1
       speechVoiceWaitRef.current?.()
 
@@ -286,20 +334,23 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
   }, [])
 
   useEffect(() => {
-    if (isActive || !recognitionRef.current) return
-
+    if (isActive) return
     const recognition = recognitionRef.current
+    if (!recognition && !localVoiceCaptureRef.current && !listening) return
+
     recognitionRef.current = null
+    cancelLocalVoiceCapture()
     setListening(false)
     setReadingError(
       'Voice input stopped because you left My Health.',
     )
+    if (!recognition) return
     try {
       recognition.abort()
     } catch (error) {
       console.warn('Could not abort speech recognition after leaving My Health:', error)
     }
-  }, [isActive])
+  }, [isActive, listening])
 
   const activeReading = readings.find((reading) => reading.id === activeReadingId)
     || [...readings].sort((a, b) => timestampValue(b) - timestampValue(a))[0]
@@ -454,22 +505,111 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
     )
   }
 
-  function startVoiceEntry() {
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+  async function startLocalVoiceFallback() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      throw new Error('This browser cannot record audio for local speech recognition.')
+    }
 
-    if (!Recognition) {
-      setReadingError(
-        language === 'hi-IN'
-          ? 'इस ब्राउज़र में आवाज़ से लिखना उपलब्ध नहीं है। आप रीडिंग टाइप कर सकते हैं।'
-          : 'Voice entry is not available in this browser. You can type the reading.',
-      )
+    const requestId = ++localVoiceRequestRef.current
+    setListening(true)
+    setVoicePreview('')
+    setVoiceStatus(t('Starting free on-device speech recognition…'))
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch (error) {
+      if (requestId !== localVoiceRequestRef.current) return
+      throw error
+    }
+    if (requestId !== localVoiceRequestRef.current) {
+      stream.getTracks().forEach((track) => track.stop())
       return
     }
 
-    if (recognitionRef.current) return
+    setVoiceStatus(t('Listening on this device. First use may download the free speech model…'))
+    const timer = window.setTimeout(() => {
+      if (localVoiceCaptureRef.current?.requestId === requestId) {
+        localVoiceCaptureRef.current = null
+      }
+    }, 5200)
+    localVoiceCaptureRef.current = { stream, timer, requestId }
+
+    try {
+      const { recordPcmAudio, transcribeAudioBlob } = await import('./localSpeechRecognition.js')
+      const pcmSamples = await recordPcmAudio(stream, 5000)
+      stream.getTracks().forEach((track) => track.stop())
+      window.clearTimeout(timer)
+      if (localVoiceCaptureRef.current?.requestId === requestId) {
+        localVoiceCaptureRef.current = null
+      }
+      if (requestId !== localVoiceRequestRef.current) return
+      if (!pcmSamples.length) throw new Error('No audio was recorded. Please try again.')
+
+      setVoiceStatus(t('Transcribing on this device…'))
+      const transcript = await transcribeAudioBlob(pcmSamples, language)
+      if (requestId !== localVoiceRequestRef.current) return
+      if (!transcript) throw new Error('No speech was recognized. Please try again.')
+
+      setVoicePreview(transcript)
+      const parsed = parseSpokenReading(transcript, readingType)
+      const nextType = parsed.type || readingType
+      const nextVal = parsed.value !== undefined && parsed.value !== null
+        ? String(parsed.value)
+        : ''
+      setReadingType(nextType)
+      setForm((prev) => ({
+        ...prev,
+        ...parsed,
+        value: nextType === 'sugar' ? nextVal : prev.value,
+      }))
+      setSource('voice')
+      setPhotoConfidence(null)
+      setReadingError('')
+      setVoiceStatus('')
+    } catch (error) {
+      stream.getTracks().forEach((track) => track.stop())
+      window.clearTimeout(timer)
+      if (localVoiceCaptureRef.current?.requestId === requestId) {
+        localVoiceCaptureRef.current = null
+      }
+      if (requestId !== localVoiceRequestRef.current) return
+      setVoiceStatus('')
+      setReadingError(
+        translate(
+          error.message || 'On-device speech recognition failed. Try again.',
+          language,
+        ),
+      )
+    } finally {
+      if (requestId === localVoiceRequestRef.current) setListening(false)
+    }
+  }
+
+  async function startVoiceEntry() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+
+    if (!Recognition) {
+      setReadingError('')
+      setVoicePreview('')
+      setVoiceStatus('')
+      startLocalVoiceFallback().catch((error) => {
+        setListening(false)
+        setVoiceStatus('')
+        setReadingError(
+          translate(
+            error.message || 'On-device speech recognition could not start.',
+            language,
+          ),
+        )
+      })
+      return
+    }
+
+    if (recognitionRef.current || listening || localVoiceCaptureRef.current) return
 
     setReadingError('')
     setVoicePreview('')
+    setVoiceStatus('')
 
     let recognition
 
@@ -497,6 +637,19 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
     recognition.maxAlternatives = 1
 
     recognitionRef.current = recognition
+    setListening(true)
+
+    try {
+      await enableOnDeviceSpeechRecognition(
+        Recognition,
+        recognition,
+        language,
+      )
+    } catch (error) {
+      console.warn('On-device speech recognition is unavailable:', error)
+    }
+
+    if (recognitionRef.current !== recognition) return
 
     recognition.onstart = () => {
       if (recognitionRef.current === recognition) {
@@ -519,6 +672,26 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
 
       const preview = [finalTranscript, interimTranscript].filter(Boolean).join(' ')
       if (preview) setVoicePreview(preview)
+
+      const spokenText = (finalTranscript || interimTranscript || '').trim()
+      if (spokenText) {
+        try {
+          const parsed = parseSpokenReading(spokenText, readingType)
+          const nextType = parsed.type || readingType
+          const nextVal = parsed.value !== undefined && parsed.value !== null ? String(parsed.value) : ''
+          setReadingType(nextType)
+          setForm((prev) => ({
+            ...prev,
+            ...parsed,
+            value: nextType === 'sugar' && nextVal ? nextVal : prev.value,
+          }))
+          setSource('voice')
+          setPhotoConfidence(null)
+          setReadingError('')
+        } catch {
+          // Ignore partial words until a full number is spoken
+        }
+      }
     }
 
     recognition.onerror = (event) => {
@@ -532,12 +705,25 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
       recognitionRef.current = null
       setListening(false)
 
+      if (event?.error === 'network') {
+        startLocalVoiceFallback().catch((error) => {
+              setListening(false)
+          setVoiceStatus('')
+          setReadingError(
+            translate(
+              error.message || 'On-device speech recognition could not start.',
+              language,
+            ),
+          )
+        })
+        return
+      }
+
       const errorMessages = {
         'not-allowed': 'Allow microphone access in your browser to use voice entry.',
         'service-not-allowed': 'Allow microphone access in your browser to use voice entry.',
         'permission-denied': 'Allow microphone access in your browser to use voice entry.',
         'audio-capture': 'No microphone is available. Connect a microphone or type the reading.',
-        network: 'Speech recognition service is unavailable. Check your connection and try again, or type the reading.',
         'no-speech': 'No speech was detected. Speak clearly and try again.',
         aborted: 'Voice entry was interrupted. Try again or type the reading.',
         'language-not-supported': 'Speech recognition does not support this language in this browser. Change the voice language or type the reading.',
@@ -565,8 +751,14 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
         setVoicePreview(finalTranscript)
         try {
           const parsed = parseSpokenReading(finalTranscript, readingType)
-          setReadingType(parsed.type)
-          setForm(parsed)
+          const nextType = parsed.type || readingType
+          const nextVal = parsed.value !== undefined && parsed.value !== null ? String(parsed.value) : ''
+          setReadingType(nextType)
+          setForm((prev) => ({
+            ...prev,
+            ...parsed,
+            value: nextType === 'sugar' ? nextVal : prev.value,
+          }))
           setSource('voice')
           setPhotoConfidence(null)
           setReadingError('')
@@ -586,6 +778,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
           ),
         )
       } else {
+        setVoiceStatus('')
         setReadingError(
           translate(
             'No speech was recognized. Please try again or type the reading.',
@@ -594,8 +787,6 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
         )
       }
     }
-
-    setListening(true)
 
     try {
       recognition.start()
@@ -640,59 +831,40 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
     setPhotoLoading(true)
 
     try {
-      const image = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-
-        reader.onerror = () => reject(
-          new Error('Could not read the selected photo.'),
-        )
-
-        reader.onload = () => {
-          const result = String(reader.result || '')
-          const separator = result.indexOf(',')
-
-          if (separator < 0) {
-            reject(new Error('Could not prepare the selected photo.'))
-            return
-          }
-
-          resolve(result.slice(separator + 1))
-        }
-
-        reader.readAsDataURL(file)
-      })
-
-      const response = await fetch('/api/read-meter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image, mediaType: file.type }),
-      })
-
-      let result
-
+      let result = null
       try {
-        result = await response.json()
+        const image = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onerror = () => reject(new Error('Could not read the selected photo.'))
+          reader.onload = () => {
+            const raw = String(reader.result || '')
+            const sep = raw.indexOf(',')
+            if (sep < 0) {
+              reject(new Error('Could not prepare the selected photo.'))
+              return
+            }
+            resolve(raw.slice(sep + 1))
+          }
+          reader.readAsDataURL(file)
+        })
+        const response = await fetch('/api/read-meter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image, mediaType: file.type }),
+        })
+        if (response.ok) {
+          result = await response.json()
+        }
       } catch {
-        throw new Error(
-          'The meter reader returned an invalid response. Please enter the reading manually.',
-        )
+        result = null
       }
 
-      if (!response.ok) {
-        throw new Error(result.error || 'Could not read this meter display.')
-      }
-
-      if (
-        !['sugar', 'bp'].includes(result.type)
-        || !Number.isFinite(Number(result.confidence))
-      ) {
-        throw new Error(
-          'The meter reader returned an unclear result. Please enter the reading manually.',
-        )
+      if (!result || !['sugar', 'bp'].includes(result.type) || !Number.isFinite(Number(result.confidence))) {
+        const { extractMeterReadingFromPhoto } = await import('./localMeterReader.js')
+        result = await extractMeterReadingFromPhoto(file, readingType)
       }
 
       setReadingType(result.type)
-
       setForm(
         result.type === 'sugar'
           ? {
@@ -710,11 +882,7 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
               pulse: Number(result.pulse) ? String(result.pulse) : '',
             },
       )
-
-      setPhotoConfidence(
-        Math.min(1, Math.max(0, Number(result.confidence))),
-      )
-
+      setPhotoConfidence(Math.min(1, Math.max(0, Number(result.confidence))))
       setSource('photo')
       setReadingError('')
     } catch (error) {
@@ -1576,6 +1744,12 @@ function MyHealth({ profile, onProfileChange, onClearLocalData, isActive = true 
             {voicePreview} —{' '}
             {t('Review, edit if needed, then save.')}
           </div>
+        )}
+
+        {voiceStatus && (
+          <p className="health-inline-note" role="status" aria-live="polite">
+            {voiceStatus}
+          </p>
         )}
 
         {photoConfidence !== null && (
