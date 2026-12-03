@@ -133,3 +133,87 @@ textarea:focus {
     border-radius: var(--radius-md);
   }
 }
+
+/* =========================================
+   Proper Icon System (SVG, Badges, States)
+   ========================================= */
+.icon,
+svg.lucide,
+svg.heroicon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* Standard icon sizes */
+.icon-xs { width: 14px; height: 14px; }
+.icon-sm { width: 16px; height: 16px; }
+.icon-md { width: 20px; height: 20px; }
+.icon-lg { width: 24px; height: 24px; }
+.icon-xl { width: 32px; height: 32px; }
+
+/* Icon inside buttons, links, and nav items */
+button,
+.btn,
+.nav-link,
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+button svg,
+.btn svg,
+.nav-link svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Icon badge containers (feature cards, reminders, status) */
+.icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background-color: var(--accent-soft);
+  color: var(--accent-primary-hover);
+  flex-shrink: 0;
+}
+
+.icon-box-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg);
+}
+
+.icon-box-danger {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.icon-box-success {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+/* Utility animations for loading / active alerts */
+@keyframes medsafe-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes medsafe-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(0.96); }
+}
+
+.icon-spin {
+  animation: medsafe-spin 0.9s linear infinite;
+}
+
+.icon-pulse {
+  animation: medsafe-pulse 1.8s ease-in-out infinite;
+}
