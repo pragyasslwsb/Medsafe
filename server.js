@@ -250,7 +250,7 @@ function findLabelMention(text, candidate) {
   if (!match) return null
   const start = Math.max(0, match.index - 100)
   const end = Math.min(text.length, match.index + match[0].length + 180)
-  return `${start ? 'â€¦' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? 'â€¦' : ''}`
+  return `${start ? '…' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? '…' : ''}`
 }
 
 async function findFdaDrugLabel(medicine) {
@@ -1833,6 +1833,15 @@ if (process.env.MONGODB_URI) {
   console.warn('Patient history is disabled. Configure MONGODB_URI to enable accounts and saved reports.')
 }
 
+const distDir = path.resolve('dist')
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir))
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) return next()
+    res.sendFile(path.join(distDir, 'index.html'))
+  })
+}
+
 app.listen(port, host, () => {
   console.log(`MedSafe API listening on http://${host}:${port}`)
 })
@@ -1857,6 +1866,7 @@ try {
     }
   }
 } catch {}
+
 
 
 
