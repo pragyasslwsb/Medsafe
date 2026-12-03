@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Tesseract from "tesseract.js";
 import {
   Upload,
@@ -154,7 +154,7 @@ export default function MedSafeOcrExtractor({ onExtractedText }) {
     } catch (err) {
       console.error("OCR error:", err);
       setErrorMsg(
-        "Photo se text extract nahi ho paya. Clear aur bright image try karein."
+        "Photo se text extract nahi ho paya. Error: " + (err?.message || String(err))
       );
       setStatusText("");
     } finally {
