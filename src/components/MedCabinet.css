@@ -350,3 +350,33 @@
     border-radius: 16px;
   }
 }
+
+/* MedSafe Component Icon & Action Polish */
+.icon-row,
+.action-row,
+.card-header-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: var(--accent-soft, #ccfbf1);
+  color: var(--accent-primary-hover, #0f766e);
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm, 8px);
+}
