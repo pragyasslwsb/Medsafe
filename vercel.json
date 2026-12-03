@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://medsafeapi-9r4j.onrender.com/api/$1"
+    }
+  ]
+}
