@@ -547,3 +547,93 @@
     border-radius: 16px;
   }
 }
+
+.compare-ask-box {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #d8dee9;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.compare-ask-header h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.compare-ask-hint {
+  margin: 0 0 12px;
+  font-size: 0.875rem;
+  color: #475569;
+}
+
+.compare-ask-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.compare-ask-msg {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.compare-ask-msg.is-user {
+  background: #e2e8f0;
+  align-self: flex-end;
+  max-width: 85%;
+}
+
+.compare-ask-msg.is-ai {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  align-self: flex-start;
+  max-width: 92%;
+}
+
+.compare-ask-form {
+  display: flex;
+  gap: 8px;
+}
+
+.compare-ask-input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+
+.compare-ask-btn {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.compare-ask-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.compare-ask-error {
+  margin: 0 0 10px;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+.compare-safety-disclaimer {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  line-height: 1.4;
+}
