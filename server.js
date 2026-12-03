@@ -19,6 +19,7 @@ import { normalizeMedicineComparison } from './medicineComparison.js'
 import { classifyPrintedRange } from './reportClassification.js'
 
 const app = express()
+app.set('trust proxy', 1)
 const port = Number(process.env.PORT) || 3001
 const host = process.env.HOST || '0.0.0.0'
 const geminiModel = String(process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim()
@@ -250,7 +251,7 @@ function findLabelMention(text, candidate) {
   if (!match) return null
   const start = Math.max(0, match.index - 100)
   const end = Math.min(text.length, match.index + match[0].length + 180)
-  return `${start ? '…' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? '…' : ''}`
+  return `${start ? 'ï¿½' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? 'ï¿½' : ''}`
 }
 
 async function findFdaDrugLabel(medicine) {
