@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useLanguage } from '../i18n.js'
 import { translateMedicalText } from '../medicalTranslation.js'
 import './MedicineCompare.css'
@@ -281,13 +281,12 @@ export default function MedicineCompare() {
     setAskLoading(true)
 
     try {
-      const response = await fetch('/api/medicine-compare', {
+      const compareContext = JSON.stringify({ medicines: sourceComparison.medicines, comparison: sourceComparison.comparison })
+      const response = await fetch('/api/medicine-compare/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'ask',
-          medicines: sourceComparison.medicines,
-          comparison: sourceComparison.comparison,
+          compareContext,
           question,
           history: askMessages.map(({ role, text }) => ({ role, text })),
           language,
@@ -458,6 +457,10 @@ export default function MedicineCompare() {
                   {askLoading ? t('Thinking...') : t('Send')}
                 </button>
               </form>
+
+              <p className="compare-safety-disclaimer">
+                {t('Ye sirf jankari ke liye hai, doctor ki salah ka vikalp nahi. Photo ya label se padha hua data galat ya adhoora ho sakta hai—jo saaf na dikhe, use pakka na maanein.')}
+              </p>
             </div>
           )}
         </section>
