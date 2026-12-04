@@ -1993,3 +1993,337 @@ select:focus-visible {
     transition: none;
   }
 }
+
+/* ---------- CAPSTONE ULTRA POLISH (ADDITIVE) ---------- */
+.app-shell :is(button, input, select, textarea, a, [role="button"]):focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.42);
+  outline-offset: 2px;
+}
+
+.app-shell :is(
+  .lab-report-metadata,
+  .compare-table,
+  .cab-card,
+  .rem-card,
+  .emergency-id-card,
+  .feature-card
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell :is(.topbar, .app-tabs, .lab-upload-actions, .compare-actions) {
+  min-width: 0;
+}
+
+@media (max-width: 390px) {
+  .app-shell .feature-card {
+    padding: 15px;
+    border-radius: 16px;
+  }
+
+  .app-shell .welcome-top {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(
+    .feature-card,
+    .feature-card-open,
+    .lang-toggle-btn,
+    .lab-upload-card,
+    .health-panel,
+    .compare-panel,
+    .lab-button,
+    .health-button,
+    .cab-banner,
+    .rem-header-banner,
+    .emergency-id-card,
+    .lab-hero
+  ) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- ULTRA PRO MAX CAPSTONE POLISH (PRESCRIPTION, COMPARE & MOBILE) ---------- */
+.app-shell :is(.medicine-card, .compare-controls.card, .compare-table-wrap.card, .compare-summary) {
+  position: relative;
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 24px -12px rgba(15, 48, 45, 0.12);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.app-shell :is(.medicine-card, .compare-controls.card, .compare-table-wrap.card):hover {
+  border-color: rgba(15, 118, 110, 0.28);
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.05),
+    0 18px 34px -14px rgba(15, 48, 45, 0.16);
+}
+
+.app-shell .medicine-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.app-shell .medicine-verification {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-shell :is(.medicine-voice-controls, .compare-selectors .field):focus-within {
+  border-color: rgba(15, 118, 110, 0.45);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.app-shell :is(.expiry-note, .generic-note, .prescription-disclaimer) {
+  border-radius: 12px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+
+.app-shell :is(.compare-question-chips button, .compare-actions button, .medicine-verification button):active {
+  transform: scale(0.985);
+}
+
+.app-shell .compare-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-shell .compare-chat-message {
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.app-shell .compare-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+@media (max-width: 390px) {
+  .app-shell :is(.medicine-card, .compare-controls.card, .compare-table-wrap.card) {
+    padding: 14px !important;
+    border-radius: 16px !important;
+  }
+
+  .app-shell .medicine-verification .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .app-shell .compare-question-chips {
+    gap: 6px;
+  }
+
+  .app-shell .compare-question-chips button {
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(
+    .medicine-card,
+    .compare-controls.card,
+    .compare-table-wrap.card,
+    .compare-summary,
+    .compare-question-chips button,
+    .compare-actions button,
+    .medicine-verification button
+  ) {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* ---------- ULTRA PRO MAX CAPSTONE POLISH V2 (ADDITIVE) ---------- */
+.app-shell .compare-panel .eyebrow {
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.app-shell :is(.compare-panel h2, .results-heading, .medicine-title-wrap h3) {
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .generic-subtitle {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .compare-table tbody tr {
+  transition: background-color 0.16s ease;
+}
+
+.app-shell .compare-table tbody tr:hover {
+  background-color: rgba(15, 118, 110, 0.045);
+}
+
+.app-shell :is(.compare-medicine-name input, .compare-question-form input, .medicine-fields input, .medicine-fields select, .medicine-fields textarea):focus-visible {
+  border-color: rgba(15, 118, 110, 0.65);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+}
+
+.app-shell :is(.error-message, .interaction-result-error, .compare-warning, .medicine-validation-error) {
+  border-radius: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 390px) {
+  .app-shell .results-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .app-shell :is(.compare-table thead th, .compare-table tbody td) {
+    padding: 10px 10px !important;
+    font-size: 0.84rem !important;
+  }
+
+  .app-shell .compare-chat-message {
+    padding: 11px 12px !important;
+    border-radius: 12px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :is(
+    .compare-table tbody tr,
+    .compare-medicine-name input,
+    .compare-question-form input,
+    .medicine-fields input,
+    .medicine-fields select,
+    .medicine-fields textarea
+  ) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- ALL-IN-ONE VISUAL THEME, PRESCRIPTION & COMPARE UPGRADE ---------- */
+.app-shell {
+  --ms-surface: #ffffff;
+  --ms-surface-subtle: #f4faf8;
+  --ms-ink-strong: #0f2926;
+  --ms-ink-muted: #4b635f;
+  --ms-accent: #0f766e;
+  --ms-accent-soft: #e6f4f1;
+  --ms-border-soft: rgba(15, 118, 110, 0.16);
+}
+
+.app-shell :is(.card, .medicine-card, .compare-controls.card, .compare-table-wrap.card, .compare-summary) {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdfc 100%);
+  border: 1px solid var(--ms-border-soft) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 10px 28px -12px rgba(15, 41, 38, 0.14) !important;
+}
+
+.app-shell .compare-panel .panel-header,
+.app-shell .results-heading {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f0f9f7 0%, #f8fafc 100%);
+  border: 1px solid rgba(15, 118, 110, 0.14);
+}
+
+.app-shell .compare-panel .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ms-accent-soft);
+  color: var(--ms-accent);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
+.app-shell .compare-table thead th {
+  background: linear-gradient(180deg, #e8f5f2 0%, #dcf0ec 100%) !important;
+  color: var(--ms-ink-strong) !important;
+  font-weight: 700;
+  border-bottom: 2px solid rgba(15, 118, 110, 0.25) !important;
+}
+
+.app-shell .compare-table tbody tr:nth-child(even) td {
+  background-color: rgba(244, 250, 248, 0.65);
+}
+
+.app-shell .compare-table tbody tr:hover td {
+  background-color: rgba(15, 118, 110, 0.08) !important;
+}
+
+.app-shell .medicine-card {
+  padding: 18px 20px !important;
+}
+
+.app-shell .medicine-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 6px 14px -4px rgba(15, 118, 110, 0.45);
+}
+
+.app-shell .medicine-verification {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f4faf8;
+  border: 1px dashed rgba(15, 118, 110, 0.28);
+}
+
+.app-shell .compare-question-chips button:not(.button-primary) {
+  background: #f4faf8;
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  color: var(--ms-ink-strong);
+  font-weight: 600;
+}
+
+.app-shell .compare-question-chips button:not(.button-primary):hover {
+  background: #e6f4f1;
+  border-color: rgba(15, 118, 110, 0.45);
+}
+
+.app-shell .compare-chat-message:not(.user) {
+  background: #f4faf8;
+  border-left: 4px solid #0f766e;
+}
+
+.app-shell .compare-chat-message.user {
+  background: #eef6ff;
+  border-left: 4px solid #2563eb;
+}
+
+@media (max-width: 390px) {
+  .app-shell :is(.card, .medicine-card, .compare-controls.card, .compare-table-wrap.card, .compare-summary) {
+    padding: 14px !important;
+    border-radius: 16px !important;
+  }
+
+  .app-shell :is(.compare-panel .panel-header, .results-heading) {
+    padding: 13px 14px;
+    border-radius: 14px;
+  }
+}
+
+.app-shell .wa-share-card{margin-top:14px;padding:16px;border-radius:18px;background:linear-gradient(180deg,#f2fbf8 0%,#ffffff 100%);border:1px solid rgba(15,118,110,.24)}.app-shell .wa-share-card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.app-shell .wa-share-badge{display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;font-size:.75rem;font-weight:700;background:#dcfce7;color:#166534}.app-shell .wa-share-card-actions{display:flex;flex-wrap:wrap;gap:8px}.app-shell .wa-share-card-pre{margin:0;padding:14px;border-radius:14px;background:#ffffff;border:1px solid rgba(15,23,42,.1);font-family:inherit;font-size:.88rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:#0f2926}

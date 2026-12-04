@@ -1,4 +1,7 @@
-﻿import PrescriptionOcrBox from './components/PrescriptionOcrBox'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
+import { auth } from './firebase'
+import Login from './components/Login'
+import PrescriptionOcrBox from './components/PrescriptionOcrBox'
 import MedCabinet from './components/MedCabinet.jsx'
 import { translate, useLanguage } from './i18n.js'
 import { translateMedicalText } from './medicalTranslation.js'
@@ -804,20 +807,85 @@ function App() {
     }
   }
 
-  function shareOnWhatsApp() {
-    const schedule = medicines.map((medicine) => {
-      const times = getScheduleSlots(medicine).map((slot) => t(slotLabels[slot])).join(', ')
-      return `${medicine.name || t('Medicine name needs verification')}: ${medicine.dose || t('Dose needs verification')}, ${medicine.frequency || t('Frequency needs verification')}, ${medicine.duration || t('Duration needs verification')}, ${medicine.instructions || medicine.timing || t('Instructions need verification')}${times ? ` (${times})` : ''}`
-    }).join('\n')
-    const warningText = warnings.length
-      ? `\n\n${t('Interaction checks to discuss with a clinician:')}\n${warnings.map((warning) => `- ${t(warning.warning)}`).join('\n')}`
-      : ''
-    const message = `${t('MedSafe medicine list (please verify with a doctor or pharmacist):')}\n${schedule}${warningText}`
-    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+  const [waCardPreviewText, setWaCardPreviewText] = useState('');
+  const [waCopyStatus, setWaCopyStatus] = useState('');
+
+  function buildWhatsAppCardText() {
+    const divider = '--------------------';
+    const header = '*MedSafe - ' + t('Medicine Schedule Card') + '*\n' + t('Please verify every medicine with a doctor or pharmacist');
+    const cards = medicines.map((medicine, idx) => {
+      const times = getScheduleSlots(medicine).map((slot) => t(slotLabels[slot])).join(', ');
+      const medName = medicine.name || t('Medicine name needs verification');
+      const dose = medicine.dose || t('Dose needs verification');
+      const freq = medicine.frequency || t('Frequency needs verification');
+      const dur = medicine.duration || t('Duration needs verification');
+      const note = medicine.instructions || medicine.timing || t('Instructions need verification');
+      return [
+        (idx + 1) + '. *' + medName + '*',
+        '  * ' + t('Dose') + ': ' + dose,
+        '  * ' + t('Frequency') + ': ' + freq,
+        '  * ' + t('Duration') + ': ' + dur,
+        '  * ' + t('Instructions') + ': ' + note,
+        times ? '  * ' + t('Schedule') + ': ' + times : null
+      ].filter(Boolean).join('\n');
+    }).join('\n\n');
+
+    const warningBlock = warnings.length
+      ? '\n\n*' + t('Interaction checks to discuss with a clinician') + '*\n' + warnings.map((w) => '  * ' + t(w.warning)).join('\n')
+      : '';
+
+    return header + '\n' + divider + '\n\n' + (cards || ('  * ' + t('No medicine could be read clearly'))) + warningBlock + '\n' + divider + '\n' + t('Decision-support only. Not medical advice.');
   }
+
+  function shareOnWhatsApp() {
+    const formattedCard = buildWhatsAppCardText();
+    setWaCardPreviewText(formattedCard);
+    setWaCopyStatus('');
+    window.open('https://wa.me/?text=' + encodeURIComponent(formattedCard), '_blank', 'noopener,noreferrer');
+  }
+
+  function toggleWhatsAppCardPreview() {
+    const formattedCard = buildWhatsAppCardText();
+    setWaCardPreviewText((prev) => (prev ? '' : formattedCard));
+    setWaCopyStatus('');
+  }
+
+  async function copyWhatsAppCardText() {
+    const formattedCard = waCardPreviewText || buildWhatsAppCardText();
+    setWaCardPreviewText(formattedCard);
+    try {
+      await navigator.clipboard.writeText(formattedCard);
+      setWaCopyStatus(t('Card copied'));
+    } catch {
+      setWaCopyStatus(t('Copy manually from card below'));
+    }
+  }
+
+    const [authUser, setAuthUser] = useState(null)
+  const [authChecking, setAuthChecking] = useState(true)
+
+  useEffect(() => {
+    if (!auth) {
+      setAuthUser(null)
+      setAuthChecking(false)
+      return
+    }
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setAuthUser(currentUser)
+      setAuthChecking(false)
+    })
+    return () => unsubscribe()
+  }, [])
 
   const today = TODAY_KEY
 
+  if (authChecking) {
+    return <div style={{ padding: '24px', color: '#0f172a' }}>Checking session...</div>
+  }
+
+  if (!authUser) {
+    return <Login />
+  }
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -834,7 +902,8 @@ function App() {
         >
           {language === 'hi-IN' ? 'English' : 'Hindi'}
         </button>
-</header>
+        <button type="button" className="button button-secondary" onClick={() => auth && signOut(auth)}>Logout</button>
+      </header>
 
       {activeScreen === 'home' && (
         <section className="home-hub" aria-label={t('MedSafe Features')}>
